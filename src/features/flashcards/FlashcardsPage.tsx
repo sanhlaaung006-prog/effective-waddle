@@ -57,12 +57,21 @@ export function FlashcardsPage() {
             type="button"
             className={`flashcard ${flipped ? "flipped" : ""}`}
             onClick={() => setFlipped((current) => !current)}
-            aria-label="Flip flashcard"
+            aria-label={flipped ? "Show question" : "Reveal answer"}
             aria-pressed={flipped}
           >
-            <span className="fc-tag">{card.subject} · {card.topic}</span>
-            <span className="fc-body" key={flipped ? "back" : "front"}>{flipped ? card.back : card.front}</span>
-            <span className="fc-hint">{flipped ? "Tap to see the question" : "Tap to reveal the answer"}</span>
+            <span className="flashcard-inner">
+              <span className="flashcard-face flashcard-front" aria-hidden={flipped}>
+                <span className="fc-tag">{card.subject} · {card.topic}</span>
+                <span className="fc-body">{card.front}</span>
+                <span className="fc-hint">Tap to reveal the answer</span>
+              </span>
+              <span className="flashcard-face flashcard-back" aria-hidden={!flipped}>
+                <span className="fc-tag">Answer</span>
+                <span className="fc-body">{card.back}</span>
+                <span className="fc-hint">Tap to see the question</span>
+              </span>
+            </span>
           </button>
 
           <div className="card-nav">

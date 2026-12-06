@@ -13,9 +13,16 @@ const SettingsPage = lazy(() => import("../features/settings/SettingsPage").then
 
 function PageLoader() {
   return (
-    <div className="page-loader" role="status" aria-label="Loading screen">
-      <span className="loader-mark" />
-      <span>Loading</span>
+    <div className="page-skeleton" role="status" aria-label="Loading screen">
+      <span className="sr-only">Loading</span>
+      <span className="skeleton skeleton-eyebrow" />
+      <span className="skeleton skeleton-title" />
+      <span className="skeleton skeleton-hero" />
+      <div className="skeleton-row">
+        <span className="skeleton skeleton-card" />
+        <span className="skeleton skeleton-card" />
+        <span className="skeleton skeleton-card" />
+      </div>
     </div>
   );
 }

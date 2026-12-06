@@ -3,9 +3,12 @@ import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { retrieve } from "../../lib/rag";
 import { useStudyData } from "../../state/StudyDataContext";
+import { useToast } from "../../state/ToastContext";
 
 export function LibraryPage() {
   const { docs, allChunks, addDocument, removeDocument } = useStudyData();
+  const { notify } = useToast();
+  const [dragging, setDragging] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
@@ -18,7 +21,12 @@ export function LibraryPage() {
 
   async function onFiles(files: FileList | null) {
     if (!files) return;
-    for (const file of Array.from(files)) {
+    const supported = Array.from(files).filter((file) => /\.(txt|md|text)$/i.test(file.name));
+    if (!supported.length) {
+      notify("Choose a .txt, .md or .text file.", "info");
+      return;
+    }
+    for (const file of supported) {
       addDocument(file.name.replace(/\.(txt|md|text)$/i, ""), await file.text());
     }
     if (fileRef.current) fileRef.current.value = "";
@@ -40,7 +48,20 @@ export function LibraryPage() {
       />
 
       <div className="library-grid">
-        <section className="card library-card">
+        <section
+          className={`card library-card ${dragging ? "dragging" : ""}`}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            void onFiles(event.dataTransfer.files);
+          }}
+        >
+          {dragging && <div className="drop-overlay">Drop files to add them to your library</div>}
           <div className="library-card-head">
             <span className="feature-icon"><Icon name="file" size={20} /></span>
             <div>
@@ -81,7 +102,7 @@ export function LibraryPage() {
               onChange={(event) => void onFiles(event.target.files)}
             />
           </div>
-          <p className="field-help">Supports .txt, .md and .text. Your files stay on this device.</p>
+          <p className="field-help">Drop files here, or choose them manually. Supports .txt, .md and .text.</p>
         </section>
 
         <section className="card library-card">

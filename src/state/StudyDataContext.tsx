@@ -3,6 +3,7 @@ import { ALL_TOPICS } from "../data/curriculum";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { chunkText, curriculumChunks, type Chunk, type ImportedDoc } from "../lib/rag";
 import { DEFAULT_SETTINGS, isTutorOnline, connectionLabel, normalizeSettings, type AiSettings } from "../features/settings/ai-settings";
+import { useToast } from "./ToastContext";
 
 export type { ImportedDoc };
 
@@ -53,6 +54,7 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
   const [knownCards, setKnownCards] = useLocalStorage<Record<string, boolean>>("tt_cards_v1", {});
   const [docs, setDocs] = useLocalStorage<ImportedDoc[]>("tt_docs_v1", []);
   const [storedSettings, setStoredSettings] = useLocalStorage<AiSettings>("tt_settings_v3", initialSettings());
+  const { notify } = useToast();
   const settings = useMemo(() => normalizeSettings(storedSettings), [storedSettings]);
   const setSettings: Dispatch<SetStateAction<AiSettings>> = (action) => {
     setStoredSettings((current) => {
@@ -78,15 +80,20 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
   const chunkCount = docs.reduce((sum, doc) => sum + doc.chunks.length, 0);
 
   function toggleTopic(topicId: string) {
+    const willBeComplete = !completed[topicId];
     setCompleted((current) => ({ ...current, [topicId]: !current[topicId] }));
+    notify(willBeComplete ? "Topic complete. Keep the momentum going." : "Topic moved back to in progress.", willBeComplete ? "success" : "info");
   }
 
   function recordQuiz(topicId: string, percent: number) {
     setQuizBest((current) => ({ ...current, [topicId]: Math.max(current[topicId] ?? 0, percent) }));
+    notify(percent === 100 ? "Perfect score — result saved." : `Quiz result saved — ${percent}%.`);
   }
 
   function toggleKnownCard(cardId: string) {
+    const willBeKnown = !knownCards[cardId];
     setKnownCards((current) => ({ ...current, [cardId]: !current[cardId] }));
+    notify(willBeKnown ? "Card marked as known." : "Card added back to review.", willBeKnown ? "success" : "info");
   }
 
   function addDocument(title: string, text: string): ImportedDoc | null {
@@ -103,11 +110,14 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
       chars: clean.length,
     };
     setDocs((current) => [...current, doc]);
+    notify(`“${doc.title}” added to your library.`);
     return doc;
   }
 
   function removeDocument(id: string) {
+    const document = docs.find((doc) => doc.id === id);
     setDocs((current) => current.filter((doc) => doc.id !== id));
+    notify(document ? `“${document.title}” removed.` : "Document removed.", "info");
   }
 
   function clearStudyData() {

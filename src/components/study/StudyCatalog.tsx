@@ -48,16 +48,21 @@ export function SubjectGrid({
 
   return (
     <div className="subject-grid">
-      {subjects.map((subject) => {
+      {subjects.map((subject, index) => {
         const percent = subjectProgress(subject, completed);
         return (
           <button
             key={subject.id}
             type="button"
             className="subject-card"
-            style={{ "--subject-color": subject.color } as React.CSSProperties}
+            style={{
+              "--subject-color": subject.color,
+              "--stagger": `${index * 55}ms`,
+            } as React.CSSProperties}
             onClick={() => onSelect(subject)}
+            aria-label={`${subject.name}, ${subject.topics.length} topics, ${percent}% complete`}
           >
+            <span className="subject-watermark" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
             <span className="subject-card-top">
               <span className="subject-icon"><SubjectIcon name={subject.icon} size={22} /></span>
               <span className="subject-arrow"><Icon name="arrow-right" size={17} /></span>

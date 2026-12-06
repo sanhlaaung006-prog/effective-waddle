@@ -23,8 +23,11 @@ or separate backend to run.
 
 - **Hold-and-sweep navigation:** hold the floating orb, sweep toward a destination and release.
   A normal tap opens the same menu; keyboard navigation and visible destinations remain available.
+- **Fast command search:** press `Ctrl/Cmd + K` to find any lesson or jump to a study screen.
 - **Natural visual system:** mineral green, warm sand and soft daylight gradients, with dark mode
   as the default and a matching light theme.
+- **Considered feedback:** skeleton loading, toast confirmations, drag-and-drop imports, 3D
+  flashcards and polished transitions make the app feel responsive without adding noise.
 - **Beginner-friendly catalogues:** choose a board, then a subject, then a short topic card. Dense
   descriptions, technical labels and long dropdowns are kept out of the main study flow.
 - **Focused study screens:** lessons, quizzes and flashcards each have one primary task and clear
