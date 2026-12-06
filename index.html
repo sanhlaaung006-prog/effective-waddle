@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NovaDash — Personal Command Center</title>
+<meta name="description" content="A hand-built interactive dashboard: tasks, focus timer, expenses and notes. Vanilla HTML, CSS and JavaScript — no frameworks." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ===== Top bar ===== -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">✦</div>
+    <div>
+      <strong>NovaDash</strong>
+      <span>Personal Command Center</span>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="clock" title="Mandalay time (Asia/Yangon)">
+      <span id="clockTime">--:--:--</span>
+      <small id="clockDate">Loading…</small>
+    </div>
+    <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle light / dark theme">☀️</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ===== Hero / greeting ===== -->
+  <section class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">VANILLA JS · NO FRAMEWORKS · HAND-BUILT</p>
+      <h1 id="greeting">Hello there</h1>
+      <p id="quote" class="quote"></p>
+      <div class="hero-actions">
+        <a href="#tasks" class="btn btn-primary">Jump to tasks ↓</a>
+        <a href="#expenses" class="btn btn-ghost">Track spending</a>
+      </div>
+    </div>
+    <div class="hero-card">
+      <span class="hero-card-label">Today's completion</span>
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Task completion ring">
+          <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+          <circle id="heroRing" class="ring-fg" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div class="ring-center"><strong id="heroPct">0%</strong><small id="heroDone">0 of 0 done</small></div>
+      </div>
+      <div class="progress-track" aria-hidden="true"><div id="heroBar" class="progress-fill"></div></div>
+    </div>
+  </section>
+
+  <!-- ===== Stat cards ===== -->
+  <section class="stats" aria-label="Today's statistics">
+    <article class="stat card">
+      <span class="stat-icon blue">✓</span>
+      <div><strong id="statDone">0</strong><small>Tasks completed</small></div>
+    </article>
+    <article class="stat card">
+      <span class="stat-icon violet">◷</span>
+      <div><strong id="statFocus">0m</strong><small>Focus time today</small></div>
+    </article>
+    <article class="stat card">
+      <span class="stat-icon amber">₭</span>
+      <div><strong id="statSpent">0</strong><small>Total tracked (MMK)</small></div>
+    </article>
+    <article class="stat card">
+      <span class="stat-icon green">🔥</span>
+      <div><strong id="statStreak">0</strong><small>Habits done today</small></div>
+    </article>
+  </section>
+
+  <div class="grid">
+
+    <!-- ===== Tasks ===== -->
+    <section id="tasks" class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2>Tasks</h2>
+          <p id="taskSummary">Your list is ready.</p>
+        </div>
+        <div class="segmented" role="tablist" aria-label="Filter tasks">
+          <button type="button" data-filter="all" class="active">All</button>
+          <button type="button" data-filter="active">Active</button>
+          <button type="button" data-filter="done">Done</button>
+        </div>
+      </div>
+
+      <form id="taskForm" class="inline-form">
+        <input id="taskInput" type="text" placeholder="Add a task… e.g. Finish report" maxlength="120" required aria-label="New task" />
+        <select id="taskPriority" aria-label="Priority">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+        <button class="btn btn-primary" type="submit">Add</button>
+      </form>
+
+      <ul id="taskList" class="task-list"></ul>
+      <p id="taskEmpty" class="empty hidden">Nothing here. Add a task above 👆</p>
+      <button id="clearDone" class="btn btn-ghost btn-small" type="button">Clear completed</button>
+    </section>
+
+    <!-- ===== Pomodoro ===== -->
+    <section class="card panel" aria-label="Focus timer">
+      <div class="panel-head">
+        <div>
+          <h2>Focus Timer</h2>
+          <p>Pomodoro · <span id="sessionCount">0 sessions today</span></p>
+        </div>
+        <span id="modeBadge" class="badge">Focus</span>
+      </div>
+
+      <div class="timer-ring-wrap">
+        <svg class="ring timer-ring" viewBox="0 0 120 120" role="img" aria-label="Timer progress ring">
+          <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+          <circle id="timerRing" class="ring-fg violet-ring" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div class="ring-center"><strong id="timerDisplay">25:00</strong><small id="timerState">Ready</small></div>
+      </div>
+
+      <div class="segmented modes" role="tablist" aria-label="Timer mode">
+        <button type="button" data-mode="focus" class="active">Focus 25m</button>
+        <button type="button" data-mode="short">Break 5m</button>
+        <button type="button" data-mode="long">Long 15m</button>
+      </div>
+
+      <div class="timer-actions">
+        <button id="timerToggle" class="btn btn-primary" type="button">▶ Start</button>
+        <button id="timerReset" class="btn btn-ghost" type="button">Reset</button>
+      </div>
+      <p class="hint">When a focus session finishes, it adds to your focus minutes and stats above. Try it — switch to Break 5m and hit start.</p>
+    </section>
+
+    <!-- ===== Expenses ===== -->
+    <section id="expenses" class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2>Expenses</h2>
+          <p><span id="expenseTotal">0 MMK</span> tracked</p>
+        </div>
+        <span class="badge amber-badge" id="expenseCount">0 items</span>
+      </div>
+
+      <form id="expenseForm" class="inline-form wrap-form">
+        <input id="expLabel" type="text" placeholder="What? e.g. Coffee" maxlength="60" required aria-label="Expense label" />
+        <input id="expAmount" type="number" min="1" step="1" placeholder="Amount" required aria-label="Amount in MMK" />
+        <select id="expCategory" aria-label="Category">
+          <option>Food</option><option>Transport</option><option>Bills</option>
+          <option>Shopping</option><option>Health</option><option>Other</option>
+        </select>
+        <button class="btn btn-primary" type="submit">Add</button>
+      </form>
+
+      <div id="categoryChart" class="chart" aria-label="Spending by category"></div>
+      <ul id="expenseList" class="expense-list"></ul>
+      <p id="expenseEmpty" class="empty hidden">No expenses yet. Add your first one above.</p>
+    </section>
+
+    <!-- ===== Habits + Notes ===== -->
+    <section class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2>Habits &amp; Notes</h2>
+          <p>Saved automatically in your browser</p>
+        </div>
+      </div>
+
+      <ul id="habitList" class="habit-list"></ul>
+
+      <label class="notes-label" for="notesArea">Quick notes</label>
+      <textarea id="notesArea" rows="5" maxlength="2000" placeholder="Jot anything down… it autosaves as you type."></textarea>
+      <div class="notes-meta">
+        <small id="notesStatus">Not saved yet</small>
+        <small><span id="wordCount">0</span> words</small>
+      </div>
+    </section>
+  </div>
+
+  <footer class="footer">
+    <p>Built from scratch in one sitting — <code>index.html</code> · <code>style.css</code> · <code>app.js</code>. State lives in <code>localStorage</code>, charts are pure CSS, the timer ring is SVG. Refresh the page: everything you added is still here.</p>
+    <p class="footer-skills">HTML · CSS · JavaScript · DOM · SVG · Web Audio · Intl API · Responsive design</p>
+  </footer>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
