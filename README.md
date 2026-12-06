@@ -1,115 +1,107 @@
-# 🎓 TutorTwin — GED & IGCSE Study Agent
+# TutorTwin
 
-A studying web app with a **two-layer AI tutor**, curriculum lessons, quizzes and flashcards —
-built mobile-first so it wraps into an **Android APK** with Capacitor. Stack: React + TypeScript
-+ Vite, no backend required for the MVP (everything runs on-device).
+An online-first study platform for GED and IGCSE students: focused lessons, topic quizzes,
+flashcards, a searchable paper library, and a two-layer AI tutor. Built with React, TypeScript
+and Vite. The browser app runs without a backend; production accounts, cloud sync and secure AI
+proxying are the next phase.
 
-## Run it
+## Run locally
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # production build -> dist/
+npm run preview    # preview the production build
 ```
 
-## What's inside
+`dist/` is a static site and can be deployed to Vercel, Netlify, Cloudflare Pages or any static
+host. A custom domain and HTTPS come from the host.
 
-| Screen | What it does |
+## Product areas
+
+| Screen | Purpose |
 | --- | --- |
-| **Home** | Progress stats, subject cards (IGCSE / GED toggle), continue-learning |
-| **Learn** | 6 subjects · 25 topics with key points, must-know formulas, worked examples |
-| **Quiz** | Topic quizzes (75 questions) with instant feedback + explanations, best-score tracking |
-| **Cards** | Flashcards auto-generated from key points & formulas, shuffle, mark-known |
-| **AI Tutor** | Two-layer agent chat (see below) with visible routing steps & sources |
-| **Library** | Import past papers/notes (.txt/.md or paste) → chunked, indexed, retrievable (RAG) |
-| **Settings** | AI provider setup, API key, model names, Deep Mode, connection test |
+| Home | Progress overview, subject selection and continue-learning |
+| Learn | 6 subjects and 25 topics with key points, formulas and worked examples |
+| Quiz | 75 topic questions with instant feedback, explanations and best scores |
+| Cards | Revision cards generated from key points and formulas |
+| AI Tutor | Fast-layer answers with automatic escalation to a reasoning layer |
+| Library | Import `.txt`, `.md` or pasted notes, chunk them and test retrieval |
+| Settings | Provider selection, API keys, models, Deep Mode and connection testing |
 
-Progress, imported papers and settings persist on-device via `localStorage`.
+Progress, documents and settings persist in `localStorage` on the current device.
 
-## The two-layer AI tutor
+## Two-layer tutor
 
-```
-Student asks a question
-        │
-        ▼
-┌─────────────────────────────────────────────┐
-│  Retrieval (on-device RAG)                  │
-│  curriculum + imported papers → top chunks  │
-└─────────────────────────────────────────────┘
-        │
-        ▼
-┌─────────────────────────────────────────────┐
-│  LAYER 1 · Fast model (cheap/small)         │
-│  • answers everyday recall/homework checks  │
-│  • flags hard problems with ROUTE:REASONING │
-└─────────────────────────────────────────────┘
-        │  only if flagged / looks multi-step / Deep Mode on
-        ▼
-┌─────────────────────────────────────────────┐
-│  LAYER 2 · Reasoning model                  │
-│  • verifies the draft, teaches step-by-step │
-│  • explains WHY each step works             │
-└─────────────────────────────────────────────┘
-```
+1. The student asks a question.
+2. On-device retrieval selects relevant curriculum and imported-library chunks.
+3. Layer 1, a fast model, answers routine questions.
+4. If the question is flagged as difficult, looks multi-step, or Deep Mode is enabled,
+   Layer 2, a reasoning model, verifies the draft and produces a clearer step-by-step answer.
 
-Provider-agnostic: anything speaking the OpenAI `/chat/completions` API works —
-OpenAI, DeepSeek, OpenRouter, Gemini (OpenAI-compatible endpoint), or a local Ollama.
-Configure in **Settings** (base URL, key, both model names). With no key, the tutor falls
-back to a built-in offline knowledge base over the curriculum — fully functional with zero setup.
+Any provider with an OpenAI-compatible `/chat/completions` API can be configured: OpenAI,
+DeepSeek, OpenRouter, Gemini's compatible endpoint, or a local Ollama instance. With no provider
+configured, a built-in offline tutor answers from the curriculum.
 
-> ⚠️ **Prototype security note:** browser-direct calls are fine for personal use. A shipped
-> APK must never embed a personal API key — Phase 2 adds a small backend proxy that holds
-> keys server-side, enforces per-user limits, and avoids browser CORS problems.
+**Security note:** browser-direct provider calls are suitable for a personal prototype. Before a
+public launch, move provider calls behind a server-side proxy. Never ship a shared or personal
+API key in public client code.
 
-## "Train a model on thousands of papers" — the honest version
+## Papers: retrieval first, training later
 
-Fine-tuning a language model on past papers is slow, expensive, quickly outdated, and past
-papers are copyrighted exam material. The industry-standard approach (used by real AI tutors)
-is **RAG — Retrieval-Augmented Generation**:
+TutorTwin uses retrieval-augmented generation (RAG) rather than fine-tuning on past papers:
 
-1. Papers are **chunked** (~800 chars with overlap) and indexed — done instantly on-device here.
-2. At question time, the most relevant chunks are retrieved and handed to the AI as context.
-3. The tutor answers *from your papers* and can show its sources.
+1. Imported text is split into overlapping chunks and indexed immediately.
+2. A question retrieves the most relevant chunks.
+3. Those chunks become context for the tutor, which can show its sources.
 
-Same teaching effect, updates in seconds, works offline. If usage later justifies it,
-**Phase 4** fine-tunes a small model on Q&A *distilled* from the reasoning model over your
-own materials (your generated content, not copied papers) for cheap offline answers.
+This is fast, updatable and avoids treating copyrighted exam papers as training data. A later
+phase can fine-tune a small model on original question-answer pairs distilled from the reasoning
+layer if real usage justifies the cost.
 
-## Android APK (Capacitor)
+## Design
 
-Already configured (`capacitor.config.ts`, app id `com.tutortwin.study`). The sandbox has no
-Android SDK, so generate the native project on your machine:
-
-```bash
-npm install
-npm run cap:add-android   # once — creates android/
-npm run cap:sync          # build web app + sync into Android project
-npm run cap:open          # Android Studio → Build → Build APK(s)
-```
+- Neutral surfaces, one functional blue accent, no gradients and no emoji-based icons.
+- Inline SVG iconography and Inter typography.
+- Restrained page, message, hover and progress transitions.
+- Responsive desktop sidebar and mobile bottom navigation.
+- Reduced-motion support via `prefers-reduced-motion`.
 
 ## Roadmap
 
-- **Phase 1 (this):** Web MVP — curriculum, quizzes, flashcards, RAG library, two-layer tutor, Capacitor-ready.
-- **Phase 2:** Backend — accounts, embeddings + vector search (real semantic retrieval),
-  key-safe provider proxy, usage limits, sync across devices.
-- **Phase 3:** Ship the APK (internal testing → Play Store), push notifications for study reminders.
-- **Phase 4 (optional):** Fine-tune a small offline model distilled from the reasoning layer;
-  expand subject coverage (IGCSE English, Biology, Computer Science; more GED practice sets).
+1. **Web MVP (current):** static online study app, local progress, RAG library and two-layer tutor.
+2. **Online platform:** deploy publicly; add authentication, a database, cloud sync, embeddings,
+   semantic search, a secure AI proxy, rate limits and analytics.
+3. **Mobile packaging (later):** wrap the validated web product with Capacitor for Android.
+   Configuration is already present in `capacitor.config.ts`.
+4. **Optional model work:** expand original content and evaluate a distilled offline model.
+
+## Mobile packaging, when needed
+
+The Android wrapper is intentionally secondary to the online product. On a machine with Android
+Studio, run:
+
+```bash
+npm run cap:add-android   # once
+npm run cap:sync          # build web app and sync into Android
+npm run cap:open          # Android Studio -> Build APK
+```
 
 ## Project structure
 
-```
+```text
 index.html                  Vite entry
-capacitor.config.ts         APK wrapping config
+capacitor.config.ts         Optional Android packaging config
 src/
   main.tsx                  React root
-  App.tsx                   All screens (home/learn/quiz/cards/tutor/library/settings)
-  styles.css                Mobile-first design system (sidebar desktop, tab bar mobile)
-  data/curriculum.ts        Original GED & IGCSE-aligned content: 6 subjects, 25 topics, 75 quiz questions
-  lib/rag.ts                Chunking, keyword retrieval, offline tutor
-  lib/ai.ts                 Two-layer agent (fast → reasoning routing), provider presets
+  App.tsx                   Application screens and state
+  styles.css                Design tokens, responsive layout and motion
+  components/Icon.tsx       Inline SVG icon set
+  data/curriculum.ts        Original GED and IGCSE-aligned curriculum
+  lib/rag.ts                Chunking, retrieval and offline tutor
+  lib/ai.ts                 Provider presets and two-layer tutor routing
   lib/store.ts              localStorage-backed state hook
 ```
 
-Curriculum content in `data/curriculum.ts` is original study material written for TutorTwin
-and aligned to Cambridge IGCSE (0580/0625/0620) and GED syllabi — it is not copied exam content.
+Curriculum content is original study material aligned to Cambridge IGCSE (0580/0625/0620) and
+GED syllabi. It is not copied exam content.

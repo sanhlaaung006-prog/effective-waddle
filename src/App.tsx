@@ -22,17 +22,18 @@ import {
   type AiSettings,
 } from "./lib/ai";
 import { useLocalStorage } from "./lib/store";
+import { Icon, SubjectIcon, type IconName } from "./components/Icon";
 
 type View = "home" | "learn" | "quiz" | "cards" | "tutor" | "library" | "settings";
 
-const NAV: { id: View; label: string; icon: string }[] = [
-  { id: "home", label: "Home", icon: "🏠" },
-  { id: "learn", label: "Learn", icon: "📚" },
-  { id: "quiz", label: "Quiz", icon: "🧠" },
-  { id: "cards", label: "Cards", icon: "🃏" },
-  { id: "tutor", label: "AI Tutor", icon: "🤖" },
-  { id: "library", label: "Library", icon: "📥" },
-  { id: "settings", label: "Settings", icon: "⚙️" },
+const NAV: { id: View; label: string; icon: IconName }[] = [
+  { id: "home", label: "Home", icon: "home" },
+  { id: "learn", label: "Learn", icon: "book" },
+  { id: "quiz", label: "Quiz", icon: "quiz" },
+  { id: "cards", label: "Cards", icon: "cards" },
+  { id: "tutor", label: "AI Tutor", icon: "tutor" },
+  { id: "library", label: "Library", icon: "library" },
+  { id: "settings", label: "Settings", icon: "settings" },
 ];
 
 interface ChatMsg {
@@ -111,6 +112,10 @@ export default function App() {
     SUBJECTS.find((s) => s.id === subjectId) ?? SUBJECTS[0];
   const activeEntry =
     ALL_TOPICS.find((e) => e.topic.id === topicId) ?? ALL_TOPICS[0];
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
 
   const totalTopics = ALL_TOPICS.length;
   const doneTopics = ALL_TOPICS.filter((e) => completed[e.topic.id]).length;
@@ -202,7 +207,7 @@ export default function App() {
     {
       role: "assistant",
       content:
-        "Hi! I'm TutorTwin 🤖 — a two-layer AI tutor for GED & IGCSE.\n\nAsk me anything: \"Explain Pythagoras with an example\", \"How do I calculate percentage change?\", \"Quiz me on fractions\"…\n\n" +
+        "Hi — I'm TutorTwin, your two-layer AI tutor for GED and IGCSE.\n\nAsk a question, paste a problem, or request a short quiz. I'll use your curriculum and imported papers as context.\n\n" +
         (apiConfigured
           ? "An AI provider is configured in Settings, so I'll route hard questions to a reasoning model automatically."
           : "No API key yet, so I'm running on the built-in curriculum knowledge base (works fully offline). Add a key in Settings to unlock full AI answers on any topic."),
@@ -265,7 +270,7 @@ export default function App() {
         ...m,
         {
           role: "assistant",
-          content: `⚠️ The AI provider call failed: ${e instanceof Error ? e.message : String(e)}\n\nCheck Settings (base URL, model names, API key), or keep studying with the offline tutor — the built-in curriculum still answers topic questions.`,
+          content: `The AI provider request failed: ${e instanceof Error ? e.message : String(e)}\n\nCheck the base URL, model names and API key in Settings. You can keep studying with the offline tutor in the meantime.`,
           layersUsed: 0,
           label: "Provider error",
         },
@@ -356,10 +361,10 @@ export default function App() {
       {/* Sidebar (desktop) / top bar (mobile) */}
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">🎓</div>
+          <div className="brand-mark"><Icon name="book" size={21} /></div>
           <div>
             <strong>TutorTwin</strong>
-            <span>GED &amp; IGCSE Study Agent</span>
+            <span>GED &amp; IGCSE study</span>
           </div>
         </div>
         <nav className="nav">
@@ -370,26 +375,28 @@ export default function App() {
               className={`nav-item ${view === n.id ? "active" : ""}`}
               onClick={() => setView(n.id)}
             >
-              <span aria-hidden="true">{n.icon}</span> {n.label}
+              <Icon name={n.icon} size={18} />
+              {n.label}
             </button>
           ))}
         </nav>
         <div className="side-status">
           <span className={`status-dot ${apiConfigured ? "on" : ""}`} />
           {apiConfigured ? (
-            <span>AI connected · {settings.fastModel}</span>
+            <span>AI connected <small>{settings.fastModel}</small></span>
           ) : (
-            <span>Offline tutor mode</span>
+            <span>Offline tutor <small>Built-in knowledge base</small></span>
           )}
         </div>
       </aside>
 
       <main className="main">
         <header className="mobile-bar">
-          <div className="brand-mark small">🎓</div>
+          <div className="brand-mark small"><Icon name="book" size={18} /></div>
           <strong>TutorTwin</strong>
           <span className={`api-pill ${apiConfigured ? "on" : ""}`}>
-            {apiConfigured ? "AI on" : "Offline"}
+            <span className="status-dot" />
+            {apiConfigured ? "AI connected" : "Offline"}
           </span>
         </header>
 
@@ -397,19 +404,34 @@ export default function App() {
         {view === "home" && (
           <section className="page">
             <div className="hero">
-              <p className="eyebrow">GED · IGCSE · TWO-LAYER AI TUTOR</p>
-              <h1>Study smarter,<br />one topic at a time.</h1>
-              <p className="hero-sub">
-                Learn the curriculum, drill with quizzes &amp; flashcards, import your past
-                papers — then ask the twin-engine tutor anything. A fast model handles everyday
-                questions; a reasoning model steps in for hard problems.
-              </p>
-              <div className="hero-actions">
-                <button className="btn btn-light" type="button" onClick={continueLearning}>
-                  Continue learning →
-                </button>
-                <button className="btn btn-outline-light" type="button" onClick={() => setView("tutor")}>
-                  🤖 Ask the tutor
+              <div className="hero-copy">
+                <p className="eyebrow">GED AND IGCSE, IN ONE PLACE</p>
+                <h1>A clearer way to<br />prepare for your exams.</h1>
+                <p className="hero-sub">
+                  Focused lessons, practice that adapts to your progress, and a two-layer AI
+                  tutor grounded in your curriculum and notes.
+                </p>
+                <div className="hero-actions">
+                  <button className="btn btn-primary" type="button" onClick={continueLearning}>
+                    Continue learning <Icon name="arrow-right" size={16} />
+                  </button>
+                  <button className="btn btn-secondary" type="button" onClick={() => setView("tutor")}>
+                    Ask the tutor
+                  </button>
+                </div>
+              </div>
+              <div className="hero-panel" aria-label="Your study progress">
+                <div className="hero-panel-head">
+                  <span>Your progress</span>
+                  <Icon name="clock" size={17} />
+                </div>
+                <strong>{Math.round((doneTopics / totalTopics) * 100)}%</strong>
+                <p>{doneTopics} of {totalTopics} topics complete</p>
+                <div className="progress-track">
+                  <div className="progress-fill" style={{ width: `${(doneTopics / totalTopics) * 100}%` }} />
+                </div>
+                <button type="button" className="text-link" onClick={continueLearning}>
+                  Pick up where you left off <Icon name="arrow-right" size={14} />
                 </button>
               </div>
             </div>
@@ -423,19 +445,19 @@ export default function App() {
 
             <div className="how-grid">
               <div className="card how">
-                <span className="how-num">1</span>
-                <h3>Learn the syllabus</h3>
-                <p>Short lessons with key points, formulas and worked examples for GED &amp; IGCSE subjects.</p>
+                <span className="how-num">01</span>
+                <h3>Learn the essentials</h3>
+                <p>Concise lessons, formulas and worked examples for each examined topic.</p>
               </div>
               <div className="card how">
-                <span className="how-num">2</span>
-                <h3>Two-layer AI tutor</h3>
-                <p>Layer 1 (fast model) answers everyday questions. Layer 2 (reasoning model) tackles multi-step problems — automatically.</p>
+                <span className="how-num">02</span>
+                <h3>Practice and retain</h3>
+                <p>Check your understanding with topic quizzes and spaced revision cards.</p>
               </div>
               <div className="card how">
-                <span className="how-num">3</span>
-                <h3>Feed it past papers</h3>
-                <p>Import papers in Library. They're indexed instantly (RAG) and the tutor cites them when you ask.</p>
+                <span className="how-num">03</span>
+                <h3>Ask your AI tutor</h3>
+                <p>Fast answers for routine questions, with a reasoning layer for difficult problems.</p>
               </div>
             </div>
 
@@ -455,7 +477,7 @@ export default function App() {
                 return (
                   <article key={s.id} className="card subject-card">
                     <div className="subject-top">
-                      <span className="subject-icon" style={{ background: s.color + "22" }}>{s.icon}</span>
+                      <span className="subject-icon" style={{ color: s.color }}><SubjectIcon name={s.icon} /></span>
                       <span className="code-badge">{s.code}</span>
                     </div>
                     <h3>{s.name}</h3>
@@ -466,11 +488,11 @@ export default function App() {
                     <div className="subject-foot">
                       <small>{s.topics.length} topics · {pct}% done</small>
                       <button
-                        className="btn btn-primary btn-small"
+                        className="text-link"
                         type="button"
                         onClick={() => openTopic(s, s.topics[0].id)}
                       >
-                        Open →
+                        Open subject <Icon name="arrow-right" size={14} />
                       </button>
                     </div>
                   </article>
@@ -518,14 +540,14 @@ export default function App() {
                     setTopicId(s.topics[0].id);
                   }}
                 >
-                  {s.icon} {s.name}
+                  {s.name}
                 </button>
               ))}
             </div>
 
             <div className="learn-grid">
               <div className="topic-list card">
-                <h3>{activeSubject.icon} {activeSubject.name}</h3>
+                <h3>{activeSubject.name}</h3>
                 <small className="muted">{activeSubject.code}</small>
                 {activeSubject.topics.map((t) => (
                   <button
@@ -534,7 +556,9 @@ export default function App() {
                     className={`topic-row ${topicId === t.id ? "active" : ""}`}
                     onClick={() => setTopicId(t.id)}
                   >
-                    <span>{completed[t.id] ? "✅" : "○"}</span>
+                    <span className={`topic-check ${completed[t.id] ? "done" : ""}`}>
+                      {completed[t.id] && <Icon name="check" size={13} />}
+                    </span>
                     <span className="topic-row-title">{t.title}</span>
                     {quizBest[t.id] !== undefined && (
                       <span className="best-badge">{quizBest[t.id]}%</span>
@@ -548,11 +572,11 @@ export default function App() {
                   <div>
                     <h3>{activeEntry.topic.title}</h3>
                     <p className="muted">
-                      {activeEntry.subject.icon} {activeEntry.subject.name} · {activeEntry.subject.code}
+                      {activeEntry.subject.name} · {activeEntry.subject.code}
                     </p>
                   </div>
                   <span className={`done-pill ${completed[activeEntry.topic.id] ? "on" : ""}`}>
-                    {completed[activeEntry.topic.id] ? "Completed ✓" : "Not done yet"}
+                    {completed[activeEntry.topic.id] ? <><Icon name="check" size={13} /> Completed</> : "Not completed"}
                   </span>
                 </div>
                 <p className="lesson-summary">{activeEntry.topic.summary}</p>
@@ -594,7 +618,7 @@ export default function App() {
                       setCompleted((c) => ({ ...c, [activeEntry.topic.id]: !c[activeEntry.topic.id] }))
                     }
                   >
-                    {completed[activeEntry.topic.id] ? "Mark not done" : "Mark complete ✓"}
+                    {completed[activeEntry.topic.id] ? "Mark as incomplete" : "Mark as complete"}
                   </button>
                   <button
                     className="btn btn-ghost"
@@ -604,7 +628,7 @@ export default function App() {
                       setView("quiz");
                     }}
                   >
-                    🧠 Practice quiz
+                    <Icon name="play" size={14} /> Practice quiz
                   </button>
                   <button
                     className="btn btn-ghost"
@@ -614,7 +638,7 @@ export default function App() {
                       setView("tutor");
                     }}
                   >
-                    🤖 Ask tutor about this
+                    <Icon name="tutor" size={16} /> Ask about this topic
                   </button>
                 </div>
               </article>
@@ -654,7 +678,7 @@ export default function App() {
               <div className="card quiz-card">
                 <div className="quiz-meta">
                   <span>
-                    {quizEntry.subject.icon} {quizEntry.subject.name} · {quizEntry.topic.title}
+                    {quizEntry.subject.name} · {quizEntry.topic.title}
                   </span>
                   <span>
                     Q{quizIdx + 1}/{quizEntry.topic.quiz.length} · Score {quizScore}
@@ -683,29 +707,33 @@ export default function App() {
                 </div>
                 {quizChosen !== null && (
                   <div className={`feedback ${quizChosen === quizQuestion.answer ? "good" : "bad"}`}>
-                    <strong>{quizChosen === quizQuestion.answer ? "Correct! 🎉" : "Not quite."}</strong>{" "}
+                    <strong>{quizChosen === quizQuestion.answer ? "Correct" : "Not quite"}</strong>{" "}
                     {quizQuestion.explanation}
                   </div>
                 )}
                 {quizChosen !== null && (
                   <button className="btn btn-primary" type="button" onClick={nextQuiz}>
-                    {quizIdx + 1 >= quizEntry.topic.quiz.length ? "See result →" : "Next question →"}
+                    {quizIdx + 1 >= quizEntry.topic.quiz.length ? "See results" : "Next question"}
+                    <Icon name="arrow-right" size={16} />
                   </button>
                 )}
               </div>
             ) : (
               <div className="card quiz-result">
-                <div className="result-emoji">{quizScore === quizEntry.topic.quiz.length ? "🏆" : "🎯"}</div>
+                <div className="result-score">
+                  <strong>{Math.round((quizScore / quizEntry.topic.quiz.length) * 100)}%</strong>
+                  <span>your score</span>
+                </div>
+                <p className="eyebrow">QUIZ COMPLETE</p>
                 <h3>
-                  You scored {quizScore}/{quizEntry.topic.quiz.length} (
-                  {Math.round((quizScore / quizEntry.topic.quiz.length) * 100)}%)
+                  {quizScore} of {quizEntry.topic.quiz.length} correct
                 </h3>
                 <p className="muted">
                   Best score for “{quizEntry.topic.title}”: {quizBest[quizEntry.topic.id] ?? 0}%
                 </p>
                 <div className="lesson-actions center">
                   <button className="btn btn-primary" type="button" onClick={() => startQuiz(quizTopicId)}>
-                    ↻ Retry topic
+                    <Icon name="shuffle" size={15} /> Retry topic
                   </button>
                   <button
                     className="btn btn-ghost"
@@ -715,7 +743,7 @@ export default function App() {
                       setView("tutor");
                     }}
                   >
-                    🤖 Ask tutor to explain
+                    <Icon name="tutor" size={16} /> Review with tutor
                   </button>
                   <button className="btn btn-ghost" type="button" onClick={() => setView("learn")}>
                     Back to Learn
@@ -749,12 +777,12 @@ export default function App() {
                 <option value="all">All subjects</option>
                 {SUBJECTS.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.icon} {s.name}
+                    {s.name}
                   </option>
                 ))}
               </select>
               <button className="btn btn-ghost btn-small" type="button" onClick={() => resetDeck(deckSubject, true)}>
-                🔀 Shuffle
+                <Icon name="shuffle" size={15} /> Shuffle
               </button>
               <span className="muted">
                 {deck.length ? `${cardIdx + 1} / ${deck.length}` : "0"} · known: {knownCount}
@@ -770,8 +798,8 @@ export default function App() {
                   aria-label="Flip flashcard"
                 >
                   <span className="fc-tag">{card.subject} · {card.topic}</span>
-                  <span className="fc-body">{flipped ? card.back : card.front}</span>
-                  <span className="fc-hint">{flipped ? "Tap to flip back ↩" : "Tap to reveal 👆"}</span>
+                  <span className="fc-body" key={flipped ? "back" : "front"}>{flipped ? card.back : card.front}</span>
+                  <span className="fc-hint">{flipped ? "Click to see the question" : "Click to reveal the answer"}</span>
                 </button>
 
                 <div className="card-nav">
@@ -784,7 +812,7 @@ export default function App() {
                       setFlipped(false);
                     }}
                   >
-                    ← Prev
+                    <Icon name="arrow-left" size={16} /> Previous
                   </button>
                   <button
                     className={`btn ${knownCards[card.id] ? "btn-primary" : "btn-ghost"}`}
@@ -793,7 +821,7 @@ export default function App() {
                       setKnownCards((k) => ({ ...k, [card.id]: !k[card.id] }))
                     }
                   >
-                    {knownCards[card.id] ? "✓ Known" : "Mark as known"}
+                    {knownCards[card.id] ? <><Icon name="check" size={15} /> Known</> : "Mark as known"}
                   </button>
                   <button
                     className="btn btn-ghost"
@@ -804,7 +832,7 @@ export default function App() {
                       setFlipped(false);
                     }}
                   >
-                    Next →
+                    Next <Icon name="arrow-right" size={16} />
                   </button>
                 </div>
               </>
@@ -819,15 +847,16 @@ export default function App() {
           <section className="page tutor-page">
             <div className="section-head">
               <div>
-                <h2>AI Tutor — two layers</h2>
+                <h2>AI Tutor</h2>
                 <p className="muted">
                   {apiConfigured
-                    ? `Layer 1 fast: ${settings.fastModel} · Layer 2 reasoning: ${settings.reasoningModel}${settings.deepMode ? " · Deep Mode ON" : ""}`
-                    : "Offline knowledge-base mode — add an API key in Settings for full AI tutoring."}
+                    ? `Fast: ${settings.fastModel} · Reasoning: ${settings.reasoningModel}${settings.deepMode ? " · Deep mode on" : ""}`
+                    : "Offline knowledge-base mode — add a provider in Settings for full AI tutoring."}
                 </p>
               </div>
               <span className={`api-pill ${apiConfigured ? "on" : ""}`}>
-                {apiConfigured ? "● AI connected" : "○ Offline KB"}
+                <span className="status-dot" />
+                {apiConfigured ? "AI connected" : "Offline"}
               </span>
             </div>
 
@@ -902,7 +931,7 @@ export default function App() {
                   aria-label="Ask the tutor"
                 />
                 <button className="btn btn-primary" type="submit" disabled={tutorLoading || !tutorInput.trim()}>
-                  Send ↑
+                  Send <Icon name="send" size={15} />
                 </button>
               </form>
             </div>
@@ -919,10 +948,10 @@ export default function App() {
           <section className="page">
             <div className="section-head">
               <div>
-                <h2>Library — feed it papers</h2>
+                <h2>Library</h2>
                 <p className="muted">
-                  Import past papers or notes (.txt / .md). They're chunked and indexed on-device
-                  instantly — this is RAG, the practical alternative to retraining a model.
+                  Import past papers or notes as plain text. They are chunked and indexed in your
+                  browser, so the tutor can retrieve relevant passages when answering.
                 </p>
               </div>
             </div>
@@ -938,7 +967,7 @@ export default function App() {
               <h3>Import a paper</h3>
               <div className="import-row">
                 <button className="btn btn-primary" type="button" onClick={() => fileRef.current?.click()}>
-                  📁 Choose .txt / .md files
+                  <Icon name="file" size={16} /> Choose text files
                 </button>
                 <input
                   ref={fileRef}
@@ -948,7 +977,7 @@ export default function App() {
                   hidden
                   onChange={(e) => onFiles(e.target.files)}
                 />
-                <span className="muted">or paste text below</span>
+                <span className="muted">.txt, .md or .text — or paste text below</span>
               </div>
               <input
                 type="text"
@@ -976,7 +1005,7 @@ export default function App() {
                   setImportText("");
                 }}
               >
-                Index this text →
+                Index this text <Icon name="arrow-right" size={16} />
               </button>
 
               {docs.length > 0 && (
@@ -1032,12 +1061,12 @@ export default function App() {
             </div>
 
             <div className="card panel-block">
-              <h3>From papers to a trained model (roadmap)</h3>
+              <h3>From prototype to platform</h3>
               <ol className="roadmap">
-                <li><strong>Now (RAG):</strong> papers are chunked &amp; retrieved on-device. Instant, private, always up to date.</li>
-                <li><strong>Phase 2:</strong> backend with embeddings + vector search, accounts, and a key-safe proxy for the AI providers.</li>
-                <li><strong>Phase 3:</strong> wrap this exact web app with Capacitor → Android APK / Play Store.</li>
-                <li><strong>Phase 4 (optional):</strong> fine-tune a small model on Q&amp;A distilled from the reasoning model over your papers — cheaper &amp; offline, once usage proves it's worth it.</li>
+                <li><strong>Now (web MVP):</strong> curriculum, quizzes, flashcards and browser-based retrieval — no install required.</li>
+                <li><strong>Online platform:</strong> deploy the web app with accounts, cloud sync, semantic search and a secure AI proxy.</li>
+                <li><strong>Later (mobile):</strong> package the same product with Capacitor for Android distribution.</li>
+                <li><strong>Optional:</strong> fine-tune a small model on original Q&amp;A distilled from the reasoning layer once usage justifies it.</li>
               </ol>
             </div>
           </section>
@@ -1054,7 +1083,7 @@ export default function App() {
             </div>
 
             <div className="card panel-block">
-              <h3>🤖 AI provider (two layers)</h3>
+              <h3>AI provider and models</h3>
               <label className="field-label" htmlFor="provider">Provider preset</label>
               <select id="provider" className="select-full" value={settings.providerId} onChange={(e) => applyPreset(e.target.value)}>
                 {PROVIDERS.map((p) => (
@@ -1085,9 +1114,9 @@ export default function App() {
                 onChange={(e) => setSettings((s) => ({ ...s, apiKey: e.target.value }))}
               />
               <p className="muted small-note">
-                🔒 Your key never leaves this device except to call your chosen provider directly.
-                For a public APK launch, keys must move behind a backend proxy (Phase 2) — never
-                ship a personal key inside an app.
+                Your key is stored in this browser and sent only to your chosen provider.
+                For a public online launch, move provider calls behind a server-side proxy and never
+                ship a shared key in client code.
               </p>
 
               <div className="two-col">
@@ -1127,25 +1156,26 @@ export default function App() {
                   {testing ? "Testing…" : "Test connection"}
                 </button>
                 <span className={`api-pill ${apiConfigured ? "on" : ""}`}>
-                  {apiConfigured ? "● AI configured" : "○ Offline tutor active"}
+                  <span className="status-dot" />
+                  {apiConfigured ? "Provider configured" : "Offline tutor active"}
                 </span>
               </div>
               {testResult && <p className="test-result">{testResult}</p>}
             </div>
 
             <div className="card panel-block">
-              <h3>📱 Android APK (Capacitor)</h3>
+              <h3>Mobile app — later</h3>
               <p className="muted">
-                This web app is already Capacitor-configured (<code>capacitor.config.ts</code>,
-                app id <code>com.tutortwin.study</code>). On a machine with Android Studio:
+                The web product comes first. When you are ready for Android, the Capacitor
+                configuration is already in place and the web build can be wrapped without a rewrite.
               </p>
               <pre className="code-block">{`npm install
 npm run cap:add-android   # once
 npm run cap:sync          # build web + sync into Android
 npm run cap:open          # Android Studio → Build APK`}</pre>
               <p className="muted small-note">
-                The sandbox can't build APKs (no Android SDK), but the generated <code>android/</code>{" "}
-                project is one command away on your PC — or via GitHub Actions in Phase 2.
+                Building the APK requires Android Studio on your machine; the online app can be
+                deployed and used independently.
               </p>
             </div>
 
@@ -1160,7 +1190,7 @@ npm run cap:open          # Android Studio → Build APK`}</pre>
         )}
       </main>
 
-      {/* Bottom nav (mobile / APK feel) */}
+      {/* Bottom nav (mobile web) */}
       <nav className="bottom-nav" aria-label="Main">
         {NAV.map((n) => (
           <button
@@ -1169,8 +1199,8 @@ npm run cap:open          # Android Studio → Build APK`}</pre>
             className={`bottom-item ${view === n.id ? "active" : ""}`}
             onClick={() => setView(n.id)}
           >
-            <span className="bottom-icon" aria-hidden="true">{n.icon}</span>
-            <span>{n.label}</span>
+            <span className="bottom-icon" aria-hidden="true"><Icon name={n.icon} size={20} /></span>
+            <span>{n.id === "tutor" ? "Tutor" : n.label}</span>
           </button>
         ))}
       </nav>

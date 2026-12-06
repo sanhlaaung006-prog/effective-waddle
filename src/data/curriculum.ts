@@ -45,7 +45,7 @@ export const SUBJECTS: Subject[] = [
     board: "IGCSE",
     name: "Mathematics",
     code: "Cambridge 0580",
-    icon: "🧮",
+    icon: "math",
     color: "#4f46e5",
     description: "Number, algebra, geometry, trigonometry and statistics — the core IGCSE maths toolkit.",
     topics: [
@@ -171,7 +171,7 @@ export const SUBJECTS: Subject[] = [
     board: "IGCSE",
     name: "Physics",
     code: "Cambridge 0625",
-    icon: "⚛️",
+    icon: "physics",
     color: "#0891b2",
     description: "Motion, forces, energy, electricity and waves — with the key equations you must know.",
     topics: [
@@ -274,7 +274,7 @@ export const SUBJECTS: Subject[] = [
     board: "IGCSE",
     name: "Chemistry",
     code: "Cambridge 0620",
-    icon: "🧪",
+    icon: "chemistry",
     color: "#059669",
     description: "Atoms, bonding, acids and organic chemistry — the IGCSE chemistry core.",
     topics: [
@@ -379,7 +379,7 @@ export const SUBJECTS: Subject[] = [
     board: "GED",
     name: "Mathematical Reasoning",
     code: "GED · Maths",
-    icon: "➗",
+    icon: "math",
     color: "#db2777",
     description: "Number sense, algebra, geometry and data analysis in GED word-problem style.",
     topics: [
@@ -482,7 +482,7 @@ export const SUBJECTS: Subject[] = [
     board: "GED",
     name: "Science",
     code: "GED · Science",
-    icon: "🔬",
+    icon: "science",
     color: "#0d9488",
     description: "Life, physical and earth science plus how experiments and graphs work.",
     topics: [
@@ -585,7 +585,7 @@ export const SUBJECTS: Subject[] = [
     board: "GED",
     name: "Reasoning Through Language Arts",
     code: "GED · RLA",
-    icon: "📖",
+    icon: "language",
     color: "#b45309",
     description: "Main idea, inference, text structure and evaluating arguments — reading skills the GED tests most.",
     topics: [
