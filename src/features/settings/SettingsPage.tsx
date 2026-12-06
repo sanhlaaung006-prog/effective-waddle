@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { useTheme } from "../../state/ThemeContext";
 import { useStudyData } from "../../state/StudyDataContext";
 import {
   CUSTOM_PROVIDERS,
@@ -20,7 +19,6 @@ const CONNECTION_OPTIONS: { id: ConnectionMode; title: string; description: stri
 
 export function SettingsPage() {
   const { settings, setSettings, clearStudyData } = useStudyData();
-  const { theme, toggleTheme } = useTheme();
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState("");
   const free = freeProviderFor(settings);
@@ -215,24 +213,22 @@ export function SettingsPage() {
         <section className="card settings-card">
           <div className="appearance-row">
             <div>
-              <h2>Appearance</h2>
-              <p>{theme === "dark" ? "Dark" : "Light"} theme is active and saved on this device.</p>
+              <p className="eyebrow">VISUAL SYSTEM</p>
+              <h2>Absolute dark</h2>
+              <p>Monochrome surfaces, codified details and high-contrast monochrome type.</p>
             </div>
-            <button className="btn btn-secondary" type="button" onClick={toggleTheme}>
-              <Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
-              Use {theme === "dark" ? "light" : "dark"} theme
-            </button>
+            <span className="api-pill on"><span className="status-dot" /> ACTIVE</span>
           </div>
         </section>
 
         <section className="card settings-card">
           <h2>Your data</h2>
-          <p className="settings-description">Progress, notes and preferences stay in this browser.</p>
+          <p className="settings-description">Progress, notes, chat history and preferences stay in this browser.</p>
           <button
             className="btn btn-ghost danger"
             type="button"
             onClick={() => {
-              if (window.confirm("Delete all TutorTwin progress, imported papers and settings on this device?")) {
+              if (window.confirm("Delete all TutorTwin progress, chats, imported papers and settings on this device?")) {
                 clearStudyData();
               }
             }}

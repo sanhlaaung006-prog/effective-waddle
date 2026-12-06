@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/ui/Icon";
-import { PageHeader } from "../../components/ui/PageHeader";
 import { useStudyData } from "../../state/StudyDataContext";
+import { sessionPreview, type ChatSession } from "./chat-history";
 import { useTutorSession } from "./TutorSessionContext";
 
 const QUICK_PROMPTS = [
@@ -13,13 +13,59 @@ const QUICK_PROMPTS = [
   "Explain Newton’s second law",
 ];
 
+function historyGroup(session: ChatSession): string {
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startYesterday = startToday - 86_400_000;
+  if (session.updatedAt >= startToday) return "Today";
+  if (session.updatedAt >= startYesterday) return "Yesterday";
+  if (session.updatedAt >= startToday - 6 * 86_400_000) return "Previous 7 days";
+  return "Earlier";
+}
+
+function historyTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) {
+    return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(date);
+  }
+  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(date);
+}
+
 export function TutorPage() {
   const { settings, online } = useStudyData();
-  const { messages, loading, progress, elapsedSeconds, sendMessage, cancelRequest, clearConversation } = useTutorSession();
+  const {
+    sessions,
+    activeSessionId,
+    messages,
+    loading,
+    streaming,
+    progress,
+    elapsedSeconds,
+    sendMessage,
+    cancelRequest,
+    clearConversation,
+    createChat,
+    selectChat,
+    deleteChat,
+  } = useTutorSession();
   const [input, setInput] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
+
+  const activeSession = sessions.find((session) => session.id === activeSessionId);
+  const hasConversation = messages.some((message) => message.id !== "welcome");
+  const groupedHistory = useMemo(() => {
+    const groups = new Map<string, ChatSession[]>();
+    sessions.forEach((session) => {
+      const group = historyGroup(session);
+      groups.set(group, [...(groups.get(group) ?? []), session]);
+    });
+    return [...groups.entries()];
+  }, [sessions]);
 
   useEffect(() => {
     const prompt = (location.state as { prompt?: string } | null)?.prompt;
@@ -30,113 +76,306 @@ export function TutorPage() {
   }, [location.pathname, location.state, navigate]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading, progress]);
+    chatEndRef.current?.scrollIntoView({ behavior: streaming ? "auto" : "smooth" });
+  }, [messages, loading, progress, streaming]);
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      if (historyOpen) {
+        setHistoryOpen(false);
+        return;
+      }
+      if (location.key === "default") navigate("/");
+      else navigate(-1);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [historyOpen, location.key, navigate]);
+
+  function submit(event?: React.FormEvent) {
+    event?.preventDefault();
     const question = input;
+    if (!question.trim() || loading) return;
     setInput("");
+    if (inputRef.current) inputRef.current.style.height = "auto";
     void sendMessage(question);
   }
 
   const modeLabel = settings.connection === "free"
-    ? "Free online"
+    ? "FREE ONLINE"
     : settings.connection === "offline"
-      ? "Offline"
-      : "Private provider";
+      ? "LOCAL"
+      : "PRIVATE";
 
   return (
-    <section className="page tutor-page">
-      <PageHeader
-        eyebrow="AI TUTOR"
-        title="Ask. Understand. Try it yourself."
-        description="Get a clear explanation, then check it with a quick practice question."
-        action={
-          <div className="tutor-status-actions">
-            <span className={`api-pill ${online ? "on" : ""}`}>
-              <span className="status-dot" />
-              {modeLabel}{settings.deepMode ? " · Deep" : ""}
-            </span>
-            <button className="btn btn-ghost btn-small" type="button" onClick={clearConversation} disabled={loading}>
-              Clear chat
-            </button>
-          </div>
-        }
-      />
-
-      <div className="quick-row" aria-label="Suggested questions">
-        {QUICK_PROMPTS.map((prompt) => (
-          <button key={prompt} type="button" className="chip" onClick={() => void sendMessage(prompt)} disabled={loading}>
-            {prompt}
+    <section className={`tutor-fullscreen ${historyOpen ? "history-open" : ""}`} aria-label="TutorTwin AI chat">
+      <header className="chat-topbar">
+        <div className="chat-topbar-left">
+          <button
+            className="chat-square-button"
+            type="button"
+            onClick={() => {
+              if (location.key === "default") navigate("/");
+              else navigate(-1);
+            }}
+            aria-label="Close AI chat"
+          >
+            <Icon name="arrow-left" size={18} />
           </button>
-        ))}
-      </div>
-
-      <div className="chat card">
-        <div className="chat-scroll" aria-live="polite">
-          {messages.map((message) => (
-            <div key={message.id} className={`msg-row ${message.role}`}>
-              <div className={`bubble ${message.role}`}>
-                {message.label && <div className="msg-label">{message.label}</div>}
-                <div className="msg-content">
-                  {message.content.split("\n").map((line, index) => <p key={index}>{line || "\u00A0"}</p>)}
-                </div>
-                {message.warning && <p className="msg-warning">{message.warning}</p>}
-                {message.steps && message.steps.length > 0 && (
-                  <details className="steps">
-                    <summary>
-                      How this answer was made · {message.layersUsed === 2 ? "2 passes" : message.layersUsed === 1 ? "1 pass" : "offline"}
-                    </summary>
-                    <ol>
-                      {message.steps.map((step, index) => <li key={index}>{step}</li>)}
-                      {message.sources && message.sources.length > 0 && (
-                        <li>Sources: {message.sources.slice(0, 3).join(" · ")}</li>
-                      )}
-                    </ol>
-                  </details>
-                )}
-              </div>
-            </div>
-          ))}
-          {loading && (
-            <div className="msg-row assistant">
-              <div className="bubble assistant typing">
-                <span className="dots"><span /><span /><span /></span>
-                <span>
-                  {progress[progress.length - 1] ?? "TutorTwin is thinking…"}
-                  {elapsedSeconds > 0 && <small className="elapsed"> {elapsedSeconds}s</small>}
-                </span>
-              </div>
-            </div>
-          )}
-          <div ref={chatEndRef} />
+          <button
+            className="chat-square-button chat-history-toggle"
+            type="button"
+            onClick={() => setHistoryOpen((open) => !open)}
+            aria-label="Toggle chat history"
+            aria-expanded={historyOpen}
+            aria-controls="chat-history-panel"
+          >
+            <Icon name="clock" size={17} />
+          </button>
+          <div className="chat-brand-mark"><Icon name="tutor" size={19} /></div>
+          <div className="chat-brand-copy">
+            <strong>TUTOR_TWIN</strong>
+            <span>AI LEARNING INTERFACE</span>
+          </div>
         </div>
 
-        <form className="chat-form" onSubmit={submit}>
-          <input
-            type="text"
-            maxLength={4000}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder={online ? "Ask about a topic or paste a problem…" : "Ask about the built-in lessons…"}
-            aria-label="Ask the tutor"
-          />
-          {loading && (
-            <button className="btn btn-ghost" type="button" onClick={cancelRequest}>
-              Stop
-            </button>
-          )}
-          <button className="btn btn-primary" type="submit" disabled={loading || !input.trim()}>
-            Send <Icon name="send" size={15} />
+        <div className="chat-session-heading">
+          <span>ACTIVE SESSION</span>
+          <strong>{activeSession?.title ?? "New conversation"}</strong>
+        </div>
+
+        <div className="chat-topbar-actions">
+          <span className={`chat-connection ${online ? "online" : ""}`}>
+            <span className="status-dot" />
+            {modeLabel}{settings.deepMode ? " / DEEP" : ""}
+          </span>
+          <button className="chat-new-button" type="button" onClick={createChat} disabled={loading}>
+            <Icon name="plus" size={15} />
+            <span>New chat</span>
           </button>
-        </form>
+        </div>
+      </header>
+
+      <div className="chat-workspace">
+        <button
+          type="button"
+          className="chat-history-scrim"
+          aria-label="Close chat history"
+          onClick={() => setHistoryOpen(false)}
+        />
+
+        <aside id="chat-history-panel" className="chat-history" aria-label="Chat history">
+          <div className="chat-history-head">
+            <div>
+              <span>LOCAL ARCHIVE</span>
+              <h2>Chat history</h2>
+            </div>
+            <span className="chat-history-count">{String(sessions.length).padStart(2, "0")}</span>
+          </div>
+
+          <button className="chat-history-new" type="button" onClick={createChat} disabled={loading}>
+            <Icon name="plus" size={16} />
+            New conversation
+            <span>NEW</span>
+          </button>
+
+          <div className="chat-history-list">
+            {groupedHistory.map(([group, items]) => (
+              <section key={group} className="chat-history-group">
+                <h3>{group}</h3>
+                {items.map((session) => (
+                  <div
+                    key={session.id}
+                    className={`chat-history-item ${session.id === activeSessionId ? "active" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className="chat-history-select"
+                      onClick={() => {
+                        selectChat(session.id);
+                        setHistoryOpen(false);
+                      }}
+                      disabled={loading}
+                    >
+                      <span className="chat-history-title">
+                        <strong>{session.title}</strong>
+                        <time>{historyTime(session.updatedAt)}</time>
+                      </span>
+                      <span className="chat-history-preview">{sessionPreview(session)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="chat-history-delete"
+                      onClick={() => deleteChat(session.id)}
+                      disabled={loading}
+                      aria-label={`Delete ${session.title}`}
+                    >
+                      <Icon name="trash" size={14} />
+                    </button>
+                  </div>
+                ))}
+              </section>
+            ))}
+          </div>
+
+          <footer className="chat-history-footer">
+            <span className="status-dot" />
+            Stored on this device
+          </footer>
+        </aside>
+
+        <main className="chat-main">
+          <div className="chat-main-status">
+            <span>SECURE STUDY CHANNEL</span>
+            <span>{loading ? (streaming ? "STREAM / 16 TOKENS PER SECOND" : "PROCESSING QUERY") : "SYSTEM READY"}</span>
+          </div>
+
+          <div
+            className="chat-scroll"
+            role="log"
+            aria-label="Conversation"
+            aria-busy={loading}
+            aria-live={streaming ? "off" : "polite"}
+          >
+            {!hasConversation && !loading ? (
+              <div className="chat-empty">
+                <div className="chat-empty-code" aria-hidden="true">
+                  <span>[</span><Icon name="tutor" size={27} /><span>]</span>
+                </div>
+                <p className="chat-empty-kicker">TUTOR_TWIN // READY</p>
+                <h1>What do you want to<br />understand?</h1>
+                <p>Ask anything from your GED or IGCSE course. You’ll get a clear explanation and a way to check your understanding.</p>
+                <div className="chat-prompt-grid">
+                  {QUICK_PROMPTS.slice(0, 4).map((prompt, index) => (
+                    <button key={prompt} type="button" onClick={() => void sendMessage(prompt)}>
+                      <span>0{index + 1}</span>
+                      {prompt}
+                      <Icon name="arrow-up" size={14} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="chat-thread">
+                {messages.filter((message) => message.id !== "welcome").map((message) => (
+                  <article key={message.id} className={`chat-message ${message.role}`}>
+                    <div className="chat-message-marker" aria-hidden="true">
+                      {message.role === "assistant" ? <Icon name="tutor" size={15} /> : "YOU"}
+                    </div>
+                    <div className="chat-message-body">
+                      {message.label && <div className="chat-message-label">{message.label}</div>}
+                      <div className={`chat-bubble ${message.role}`}>
+                        <div className="msg-content">
+                          {message.content.split("\n").map((line, index) => <p key={index}>{line || "\u00A0"}</p>)}
+                          {streaming && message.id === "streaming" && <span className="stream-caret" aria-hidden="true" />}
+                        </div>
+                        {message.warning && <p className="msg-warning">{message.warning}</p>}
+                        {message.steps && message.steps.length > 0 && (
+                          <details className="steps">
+                            <summary>
+                              ANSWER TRACE · {message.layersUsed === 2 ? "2 PASSES" : message.layersUsed === 1 ? "1 PASS" : "OFFLINE"}
+                            </summary>
+                            <ol>
+                              {message.steps.map((step, index) => <li key={index}>{step}</li>)}
+                              {message.sources && message.sources.length > 0 && (
+                                <li>Sources: {message.sources.slice(0, 3).join(" · ")}</li>
+                              )}
+                            </ol>
+                          </details>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                ))}
+
+                {loading && !streaming && (
+                  <article className="chat-message assistant thinking-row" role="status" aria-live="polite">
+                    <div className="chat-message-marker" aria-hidden="true"><Icon name="tutor" size={15} /></div>
+                    <div className="chat-message-body">
+                      <div className="chat-message-label">TUTOR_TWIN</div>
+                      <div className="thinking-bubble">
+                        <div className="thinking-visual" aria-hidden="true">
+                          <span /><span /><span />
+                        </div>
+                        <div className="thinking-copy">
+                          <strong>Thinking</strong>
+                          <span>{progress[progress.length - 1] ?? "Working through your question…"}</span>
+                        </div>
+                        <span className="thinking-time">{elapsedSeconds}s</span>
+                      </div>
+                    </div>
+                  </article>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+            )}
+          </div>
+
+          <div className="chat-composer-wrap">
+            {hasConversation && !loading && (
+              <div className="chat-quick-row" aria-label="Suggested questions">
+                {QUICK_PROMPTS.slice(0, 3).map((prompt) => (
+                  <button key={prompt} type="button" onClick={() => void sendMessage(prompt)}>
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
+            <form className="chat-composer" onSubmit={submit}>
+              <textarea
+                ref={inputRef}
+                rows={1}
+                maxLength={4000}
+                value={input}
+                onChange={(event) => {
+                  setInput(event.target.value);
+                  event.currentTarget.style.height = "auto";
+                  event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 150)}px`;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    submit();
+                  }
+                }}
+                placeholder={online ? "Ask a question or paste a problem…" : "Ask about the built-in lessons…"}
+                aria-label="Ask the tutor"
+              />
+              <div className="chat-composer-footer">
+                <span>{settings.deepMode ? "DEEP REASONING ON" : "ENTER TO SEND · SHIFT + ENTER FOR A NEW LINE"}</span>
+                <div>
+                  {hasConversation && (
+                    <button
+                      className="chat-clear-button"
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm("Clear this conversation?")) clearConversation();
+                      }}
+                      disabled={loading}
+                    >
+                      Clear
+                    </button>
+                  )}
+                  {loading && (
+                    <button className="chat-stop-button" type="button" onClick={cancelRequest}>
+                      Stop
+                    </button>
+                  )}
+                  <button className="chat-send-button" type="submit" disabled={loading || !input.trim()} aria-label="Send message">
+                    <Icon name="arrow-up" size={18} />
+                  </button>
+                </div>
+              </div>
+            </form>
+            <p className="chat-disclaimer">
+              {settings.connection === "free"
+                ? "Public AI is best-effort. Don’t share personal information; verify important answers."
+                : "AI can make mistakes. Check important answers with your course materials."}
+            </p>
+          </div>
+        </main>
       </div>
-      {settings.connection === "free" && (
-        <p className="muted small-note">
-          Free public AI can be slow or unavailable. Avoid personal information and check important answers.
-        </p>
-      )}
     </section>
   );
 }

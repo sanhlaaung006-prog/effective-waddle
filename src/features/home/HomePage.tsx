@@ -13,7 +13,7 @@ const QUICK_ACTIONS = [
     title: "Quick quiz",
     text: "A few questions with instant feedback",
     label: "Practice",
-    tone: "sage",
+    tone: "primary",
   },
   {
     to: "/cards",
@@ -21,7 +21,7 @@ const QUICK_ACTIONS = [
     title: "Memory review",
     text: "Flip through your essential flashcards",
     label: "Review",
-    tone: "sand",
+    tone: "secondary",
   },
   {
     to: "/tutor",
@@ -29,7 +29,7 @@ const QUICK_ACTIONS = [
     title: "Ask the tutor",
     text: "Work through a problem step by step",
     label: "Get help",
-    tone: "mineral",
+    tone: "tertiary",
   },
 ];
 
@@ -80,7 +80,7 @@ export function HomePage() {
       <div className="home-bento">
         <article
           className="continue-card"
-          style={{ "--subject-color": nextEntry?.subject.color ?? "#88a28f" } as React.CSSProperties}
+          style={{ "--subject-color": nextEntry?.subject.color ?? "#d4d4d4" } as React.CSSProperties}
         >
           <div className="continue-card-content">
             <span className="continue-badge">

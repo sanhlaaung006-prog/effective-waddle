@@ -1,6 +1,6 @@
 # TutorTwin
 
-An online-first, dark-by-default study platform for GED and IGCSE students. TutorTwin combines
+An online-first, absolute-dark study platform for GED and IGCSE students. TutorTwin combines
 short lessons, focused quizzes, flashcards, a personal study library and a two-layer AI tutor.
 The product is a static React application with on-device progress and an offline tutor; provider
 keys are optional.
@@ -19,13 +19,16 @@ npm test         # regression tests
 accounts, cloud sync or server-managed provider credentials are required. There is no Rust service
 or separate backend to run.
 
-## A calmer study experience
+## A codified study experience
 
 - **Hold-and-sweep navigation:** hold the floating orb, sweep toward a destination and release.
   A normal tap opens the same menu; keyboard navigation and visible destinations remain available.
 - **Fast command search:** press `Ctrl/Cmd + K` to find any lesson or jump to a study screen.
-- **Natural visual system:** mineral green, warm sand and soft daylight gradients, with dark mode
-  as the default and a matching light theme.
+- **Absolute-dark visual system:** a black and graphite monochrome interface with fine grid lines,
+  JetBrains Mono metadata, high-contrast type and no colored theme accents.
+- **Full-screen AI workspace:** open AI chat from the top bar or navigation. The chat takes over
+  the viewport, keeps a persistent local conversation archive, shows a live thinking state and
+  reveals answers at 16 tokens per second. Stop or start a new conversation at any time.
 - **Considered feedback:** skeleton loading, toast confirmations, drag-and-drop imports, 3D
   flashcards and polished transitions make the app feel responsive without adding noise.
 - **Beginner-friendly catalogues:** choose a board, then a subject, then a short topic card. Dense
@@ -64,6 +67,11 @@ pass by default because its cooldown makes immediate follow-up requests unreliab
 still request a second pass, with a graceful Layer 1 fallback. Requests are cancellable, time out
 cleanly and fall back to the offline knowledge base instead of leaving the UI waiting indefinitely.
 
+Answers appear through a controlled 16-token-per-second renderer rather than arriving as one large
+block. A thinking bubble exposes safe high-level progress (retrieval, provider and generation), not
+private model reasoning. Conversations and their titles are saved in this browser and can be
+reopened or deleted from the full-screen chat history.
+
 ## Architecture
 
 ```text
@@ -78,10 +86,10 @@ src/
     learn/                Subject picker, topic picker and lesson flow
     quiz/                 Quiz picker, state and scoring
     flashcards/           Deck generation, shuffling and revision
-    tutor/                Provider adapters, two-layer service and chat session
+    tutor/                Provider adapters, two-layer service and persistent chat history
     library/              Document ingestion and passage retrieval
     settings/             Connection modes and provider configuration
-  state/                  Theme, study data and persistence providers
+  state/                  Study data and persistence providers
   hooks/                  Reusable hooks
   lib/                    RAG engine and shared utilities
   data/                   Curriculum source of truth
@@ -93,24 +101,24 @@ Key design choices:
 - **Provider interfaces** so new AI services can be added without rewriting tutor UI.
 - **Central study-data context** with versioned storage keys and one document-ingestion pipeline.
 - **Settings normalization** so retired or malformed persisted values cannot break the app.
-- **Persistent tutor session** across route changes.
+- **Persistent tutor conversations** with on-device history, generated titles and deletion controls.
 - **Error boundaries per route** so a feature failure does not blank the entire app.
-- **Unit tests** for curriculum integrity, RAG retrieval, settings defaults and provider behavior.
-- **Design tokens** for dark/light themes, natural gradients and reduced-motion support.
+- **Unit tests** for curriculum integrity, RAG retrieval, settings defaults, provider behavior and chat streaming.
+- **Design tokens** for the monochrome dark interface, codified typography and reduced-motion support.
 - **No emoji-based UI icons.**
 
-## Theme
+## Visual system
 
-Deep dark is the default, with low-glare edge highlights that keep surfaces distinct without harsh
-outlines. Higher-contrast system preferences receive stronger borders automatically. The boot script
-applies the saved theme before React renders to avoid a flash; the theme control in the top bar and
-Settings switches to light mode and persists the choice locally.
+TutorTwin is intentionally absolute dark: true-black backgrounds, graphite surfaces, white type and
+neutral status accents. There is no light mode or colored theme. Hairline edges, subtle grids,
+monospaced labels and small technical markers provide the cybernetic character without compromising
+readability. Higher-contrast system preferences receive stronger borders automatically.
 
 ## Data and retrieval
 
 Imported text is split into overlapping chunks and indexed in the browser. Retrieval uses keyword
 scoring today; the service boundary allows embeddings and a vector database to replace it later.
-Progress, imported documents and settings use versioned `localStorage` keys.
+Progress, imported documents, settings and chat history use versioned `localStorage` keys.
 
 Curriculum content is original study material aligned to Cambridge IGCSE (0580/0625/0620) and GED
 syllabi, not copied exam content.

@@ -121,7 +121,7 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
   }
 
   function clearStudyData() {
-    const keys = ["tt_completed_v1", "tt_quizbest_v1", "tt_cards_v1", "tt_docs_v1", "tt_settings_v1", "tt_settings_v2", "tt_settings_v3"];
+    const keys = ["tt_completed_v1", "tt_quizbest_v1", "tt_cards_v1", "tt_docs_v1", "tt_settings_v1", "tt_settings_v2", "tt_settings_v3", "tt_chat_history_v1", "tt_theme_v1"];
     keys.forEach((key) => localStorage.removeItem(key));
     window.location.reload();
   }

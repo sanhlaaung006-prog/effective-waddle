@@ -1,27 +1,37 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { offlineAnswer, retrieve } from "../../lib/rag";
 import { useStudyData } from "../../state/StudyDataContext";
+import {
+  CHAT_HISTORY_KEY,
+  chatId,
+  createChatSession,
+  createInitialHistory,
+  normalizeHistory,
+  revealTokens,
+  titleFromQuestion,
+  updateSession,
+  type ChatHistory,
+  type ChatMsg,
+} from "./chat-history";
 import { askTutor, friendlyProviderError, type TutorResult } from "./tutor.service";
 
-export interface ChatMsg {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  steps?: string[];
-  layersUsed?: 0 | 1 | 2;
-  sources?: string[];
-  label?: string;
-  warning?: string;
-}
+export type { ChatMsg } from "./chat-history";
 
 interface TutorSessionContextValue {
+  sessions: ChatHistory["sessions"];
+  activeSessionId: string;
   messages: ChatMsg[];
   loading: boolean;
+  streaming: boolean;
   progress: string[];
   elapsedSeconds: number;
   sendMessage: (question: string) => Promise<void>;
   cancelRequest: () => void;
   clearConversation: () => void;
+  createChat: () => void;
+  selectChat: (id: string) => void;
+  deleteChat: (id: string) => void;
 }
 
 const TutorSessionContext = createContext<TutorSessionContextValue | null>(null);
@@ -34,17 +44,23 @@ const WELCOME: ChatMsg = {
   layersUsed: 0,
 };
 
-function messageId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+interface StreamState {
+  sessionId: string;
+  message: ChatMsg;
 }
 
 export function TutorSessionProvider({ children }: { children: ReactNode }) {
   const { allChunks, settings, online } = useStudyData();
-  const [messages, setMessages] = useState<ChatMsg[]>([WELCOME]);
+  const [storedHistory, setStoredHistory] = useLocalStorage<ChatHistory>(CHAT_HISTORY_KEY, createInitialHistory());
+  const history = useMemo(() => normalizeHistory(storedHistory), [storedHistory]);
   const [loading, setLoading] = useState(false);
+  const [streaming, setStreaming] = useState<StreamState | null>(null);
   const [progress, setProgress] = useState<string[]>([]);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
+
+  const activeSession = history.sessions.find((session) => session.id === history.activeId) ?? history.sessions[0];
+  const activeSessionId = activeSession.id;
 
   useEffect(() => {
     if (!loading) return;
@@ -55,112 +71,256 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer);
   }, [loading]);
 
+  const appendMessage = useCallback((sessionId: string, message: ChatMsg, title?: string) => {
+    setStoredHistory((current) => {
+      const normalized = normalizeHistory(current);
+      const now = Date.now();
+      return updateSession(normalized, sessionId, (session) => ({
+        ...session,
+        title: title ?? session.title,
+        updatedAt: now,
+        messages: [...session.messages, message],
+      }));
+    });
+  }, [setStoredHistory]);
+
   const sendMessage = useCallback(
     async (raw: string) => {
       const question = raw.trim();
       if (!question || loading) return;
+      const sessionId = activeSessionId;
       const controller = new AbortController();
       abortRef.current = controller;
-      setMessages((current) => [...current, { id: messageId(), role: "user", content: question }]);
+      let streamedContent = "";
+      let resultForStream: TutorResult | null = null;
+
+      setStoredHistory((current) => {
+        const normalized = normalizeHistory(current);
+        const now = Date.now();
+        return {
+          ...updateSession(normalized, sessionId, (session) => ({
+            ...session,
+            title: session.messages.some((message) => message.role === "user")
+              ? session.title
+              : titleFromQuestion(question),
+            updatedAt: now,
+            messages: [...session.messages, { id: chatId(), role: "user", content: question }],
+          })),
+          activeId: sessionId,
+        };
+      });
+      setStreaming(null);
       setLoading(true);
       setElapsedSeconds(0);
-      setProgress([]);
+      setProgress(["Searching your curriculum and library."]);
 
       try {
         const hits = retrieve(question, allChunks, 4).map((result) => result.chunk);
+        let result: TutorResult;
+
         if (!online) {
           const offline = offlineAnswer(question, allChunks);
-          setMessages((current) => [
-            ...current,
-            {
-              id: messageId(),
-              role: "assistant",
-              content: offline.answer,
-              steps: [
-                `Searched ${allChunks.length} local chunks.`,
-                offline.sources.length
-                  ? `Best matches: ${offline.sources.slice(0, 2).join("; ")}.`
-                  : "No strong local match found.",
-              ],
-              layersUsed: 0,
-              sources: offline.sources,
-              label: "Offline tutor",
-            },
-          ]);
+          setProgress(["Searching your curriculum and library.", "The on-device tutor is preparing an answer."]);
+          result = {
+            answer: offline.answer,
+            steps: [
+              `Searched ${allChunks.length} local chunks.`,
+              offline.sources.length
+                ? `Best matches: ${offline.sources.slice(0, 2).join("; ")}.`
+                : "No strong local match found.",
+            ],
+            layersUsed: 0,
+            sources: offline.sources,
+          };
+          resultForStream = result;
+          await new Promise((resolve) => window.setTimeout(resolve, 420));
+        } else {
+          result = await askTutor({
+            question,
+            settings,
+            chunks: hits,
+            onProgress: (step) => setProgress((current) => [...current, step]),
+            signal: controller.signal,
+          });
+          resultForStream = result;
+        }
+
+        if (controller.signal.aborted) return;
+        setStreaming({ sessionId, message: { id: chatId(), role: "assistant", content: "", label: "TutorTwin" } });
+        await revealTokens(
+          result.answer,
+          (partial) => {
+            streamedContent = partial;
+            setStreaming({
+              sessionId,
+              message: {
+                id: "streaming",
+                role: "assistant",
+                content: partial,
+                steps: resultForStream?.steps,
+                layersUsed: resultForStream?.layersUsed,
+                sources: resultForStream?.sources,
+                warning: resultForStream?.warning,
+                label: "TutorTwin · responding",
+              },
+            });
+          },
+          controller.signal
+        );
+        if (controller.signal.aborted) return;
+
+        appendMessage(sessionId, {
+          id: chatId(),
+          role: "assistant",
+          content: result.answer,
+          steps: result.steps,
+          layersUsed: result.layersUsed,
+          sources: result.sources,
+          warning: result.warning,
+          label:
+            result.layersUsed === 2
+              ? `2 layers · ${result.fastModel} → ${result.reasoningModel}`
+              : result.layersUsed === 1
+                ? `Layer 1 · ${result.fastModel}`
+                : "Offline tutor",
+        });
+      } catch (error) {
+        if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+          appendMessage(
+            sessionId,
+            streamedContent
+              ? {
+                  id: chatId(),
+                  role: "assistant",
+                  content: streamedContent,
+                  steps: resultForStream?.steps,
+                  layersUsed: resultForStream?.layersUsed,
+                  sources: resultForStream?.sources,
+                  warning: "Response stopped before completion.",
+                  label: "Stopped",
+                }
+              : {
+                  id: chatId(),
+                  role: "assistant",
+                  content: "Request cancelled. You can retry the question or switch to Offline mode in Settings.",
+                  layersUsed: 0,
+                  label: "Cancelled",
+                }
+          );
           return;
         }
 
-        const result: TutorResult = await askTutor({
-          question,
-          settings,
-          chunks: hits,
-          onProgress: (step) => setProgress((current) => [...current, step]),
-          signal: controller.signal,
-        });
-        setMessages((current) => [
-          ...current,
-          {
-            id: messageId(),
-            role: "assistant",
-            content: result.answer,
-            steps: result.steps,
-            layersUsed: result.layersUsed,
-            sources: result.sources,
-            warning: result.warning,
-            label:
-              result.layersUsed === 2
-                ? `2 layers · ${result.fastModel} → ${result.reasoningModel}`
-                : `Layer 1 · ${result.fastModel}`,
-          },
-        ]);
-      } catch (error) {
-        if (controller.signal.aborted) {
-          setMessages((current) => [
-            ...current,
-            {
-              id: messageId(),
-              role: "assistant",
-              content: "Request cancelled. You can retry the question or switch to Offline mode in Settings.",
-              layersUsed: 0,
-              label: "Cancelled",
-            },
-          ]);
-          return;
-        }
         const offline = offlineAnswer(question, allChunks);
-        setMessages((current) => [
-          ...current,
-          {
-            id: messageId(),
-            role: "assistant",
-            content: offline.answer,
-            steps: ["The online provider did not respond, so the local knowledge base answered instead."],
-            layersUsed: 0,
-            sources: offline.sources,
-            label: "Offline fallback",
-            warning: `Online request failed: ${friendlyProviderError(error)}`,
-          },
-        ]);
+        appendMessage(sessionId, {
+          id: chatId(),
+          role: "assistant",
+          content: offline.answer,
+          steps: ["The online provider did not respond, so the local knowledge base answered instead."],
+          layersUsed: 0,
+          sources: offline.sources,
+          label: "Offline fallback",
+          warning: `Online request failed: ${friendlyProviderError(error)}`,
+        });
       } finally {
-        if (abortRef.current === controller) abortRef.current = null;
-        setLoading(false);
-        setProgress([]);
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setStreaming(null);
+          setLoading(false);
+          setProgress([]);
+        }
       }
     },
-    [allChunks, loading, online, settings]
+    [activeSessionId, allChunks, appendMessage, loading, online, settings, setStoredHistory]
   );
+
+  const messages = useMemo(() => {
+    const current = activeSession.messages;
+    const visible: ChatMsg[] = [WELCOME, ...current];
+    if (streaming?.sessionId === activeSession.id) visible.push(streaming.message);
+    return visible;
+  }, [activeSession, streaming]);
+
+  const createChat = useCallback(() => {
+    if (loading) return;
+    const session = createChatSession();
+    setStoredHistory((current) => {
+      const normalized = normalizeHistory(current);
+      return { sessions: [session, ...normalized.sessions], activeId: session.id };
+    });
+  }, [loading, setStoredHistory]);
+
+  const selectChat = useCallback(
+    (id: string) => {
+      if (loading) return;
+      setStoredHistory((current) => {
+        const normalized = normalizeHistory(current);
+        return normalized.sessions.some((session) => session.id === id)
+          ? { ...normalized, activeId: id }
+          : normalized;
+      });
+    },
+    [loading, setStoredHistory]
+  );
+
+  const deleteChat = useCallback(
+    (id: string) => {
+      if (loading) return;
+      setStoredHistory((current) => {
+        const normalized = normalizeHistory(current);
+        const remaining = normalized.sessions.filter((session) => session.id !== id);
+        if (!remaining.length) return createInitialHistory();
+        return {
+          sessions: remaining,
+          activeId: normalized.activeId === id ? remaining[0].id : normalized.activeId,
+        };
+      });
+    },
+    [loading, setStoredHistory]
+  );
+
+  const clearConversation = useCallback(() => {
+    if (loading) return;
+    setStoredHistory((current) => {
+      const normalized = normalizeHistory(current);
+      return updateSession(normalized, normalized.activeId, (session) => ({
+        ...session,
+        title: "New conversation",
+        updatedAt: Date.now(),
+        messages: [],
+      }));
+    });
+  }, [loading, setStoredHistory]);
 
   const value = useMemo(
     () => ({
+      sessions: history.sessions,
+      activeSessionId,
       messages,
       loading,
+      streaming: streaming !== null,
       progress,
       elapsedSeconds,
       sendMessage,
       cancelRequest: () => abortRef.current?.abort(),
-      clearConversation: () => setMessages([WELCOME]),
+      clearConversation,
+      createChat,
+      selectChat,
+      deleteChat,
     }),
-    [messages, loading, progress, elapsedSeconds, sendMessage]
+    [
+      history.sessions,
+      activeSessionId,
+      messages,
+      loading,
+      streaming,
+      progress,
+      elapsedSeconds,
+      sendMessage,
+      clearConversation,
+      createChat,
+      selectChat,
+      deleteChat,
+    ]
   );
 
   return <TutorSessionContext.Provider value={value}>{children}</TutorSessionContext.Provider>;
