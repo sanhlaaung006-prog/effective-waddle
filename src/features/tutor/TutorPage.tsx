@@ -15,7 +15,7 @@ const QUICK_PROMPTS = [
 
 export function TutorPage() {
   const { settings, online, connectionName } = useStudyData();
-  const { messages, loading, progress, sendMessage, clearConversation } = useTutorSession();
+  const { messages, loading, progress, elapsedSeconds, sendMessage, cancelRequest, clearConversation } = useTutorSession();
   const [input, setInput] = useState("");
   const chatEndRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -46,20 +46,28 @@ export function TutorPage() {
         <div>
           <h2>AI Tutor</h2>
           <p className="muted">
-            {settings.connection === "free"
-              ? "Free public model · no account or API key needed"
-              : settings.connection === "offline"
-                ? "Local knowledge-base mode · no network requests"
-                : `${connectionName} · fast and reasoning models`}
+            {settings.connection === "gateway"
+              ? "Rust gateway · server-managed providers and failover"
+              : settings.connection === "free"
+                ? "Free public model · no account or API key needed"
+                : settings.connection === "offline"
+                  ? "Local knowledge-base mode · no network requests"
+                  : `${connectionName} · fast and reasoning models`}
             {settings.deepMode ? " · Deep mode on" : ""}
           </p>
         </div>
         <div className="tutor-status-actions">
           <span className={`api-pill ${online ? "on" : ""}`}>
             <span className="status-dot" />
-            {settings.connection === "free" ? "Free online" : settings.connection === "offline" ? "Offline" : "Private provider"}
+            {settings.connection === "gateway"
+              ? "Gateway"
+              : settings.connection === "free"
+                ? "Free online"
+                : settings.connection === "offline"
+                  ? "Offline"
+                  : "Private provider"}
           </span>
-          <button className="btn btn-ghost btn-small" type="button" onClick={clearConversation}>Clear chat</button>
+          <button className="btn btn-ghost btn-small" type="button" onClick={clearConversation} disabled={loading}>Clear chat</button>
         </div>
       </div>
 
@@ -101,7 +109,10 @@ export function TutorPage() {
             <div className="msg-row assistant">
               <div className="bubble assistant typing">
                 <span className="dots"><span /><span /><span /></span>
-                {progress[progress.length - 1] ?? "TutorTwin is thinking…"}
+                <span>
+                  {progress[progress.length - 1] ?? "TutorTwin is thinking…"}
+                  {elapsedSeconds > 0 && <small className="elapsed"> {elapsedSeconds}s</small>}
+                </span>
               </div>
             </div>
           )}
@@ -117,6 +128,11 @@ export function TutorPage() {
             placeholder={online ? "Ask a maths problem, science concept or essay question…" : "Ask about the built-in curriculum…"}
             aria-label="Ask the tutor"
           />
+          {loading && (
+            <button className="btn btn-ghost" type="button" onClick={cancelRequest}>
+              Stop
+            </button>
+          )}
           <button className="btn btn-primary" type="submit" disabled={loading || !input.trim()}>
             Send <Icon name="send" size={15} />
           </button>

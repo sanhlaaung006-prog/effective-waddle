@@ -10,6 +10,7 @@ export interface CompletionRequest {
   model: string;
   messages: ChatMessage[];
   temperature?: number;
+  signal?: AbortSignal;
 }
 
 export interface TutorProvider {
@@ -34,19 +35,28 @@ export class ProviderError extends Error {
 
 const TIMEOUT_MS = 45_000;
 
-async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = TIMEOUT_MS,
+  externalSignal?: AbortSignal
+): Promise<Response> {
   const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  if (externalSignal?.aborted) controller.abort();
+  else externalSignal?.addEventListener("abort", abortFromCaller, { once: true });
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (error) {
+    if (externalSignal?.aborted) throw new ProviderError("Request cancelled.");
     if (error instanceof DOMException && error.name === "AbortError") {
-      throw new ProviderError("The endpoint took too long to respond.");
+      throw new ProviderError("The endpoint took too long to respond. You can retry or use Offline mode.");
     }
     throw new ProviderError("Could not reach the endpoint. Check your connection, browser privacy settings or CORS policy.");
-  }
-  finally {
+  } finally {
     clearTimeout(timer);
+    externalSignal?.removeEventListener("abort", abortFromCaller);
   }
 }
 
@@ -88,7 +98,7 @@ export class OpenAICompatibleProvider implements TutorProvider {
     private readonly apiKey = ""
   ) {}
 
-  async complete({ model, messages, temperature = 0.4 }: CompletionRequest): Promise<string> {
+  async complete({ model, messages, temperature = 0.4, signal }: CompletionRequest): Promise<string> {
     const base = this.baseUrl.replace(/\/$/, "");
     const res = await fetchWithTimeout(`${base}/chat/completions`, {
       method: "POST",
@@ -97,7 +107,7 @@ export class OpenAICompatibleProvider implements TutorProvider {
         ...(this.apiKey.trim() ? { Authorization: `Bearer ${this.apiKey.trim()}` } : {}),
       },
       body: JSON.stringify({ model, messages, temperature }),
-    });
+    }, TIMEOUT_MS, signal);
     if (!res.ok) throw await responseError(res, this.name);
     return extractContent(await res.json());
   }
@@ -156,7 +166,7 @@ export class PollinationsFreeProvider extends OpenAICompatibleProvider {
       const prompt = `${system}\n\n${user}`.trim().slice(0, this.maxPromptChars);
       const url = new URL(`${this.plainTextUrl.replace(/\/$/, "")}/${encodeURIComponent(prompt)}`);
       url.searchParams.set("model", request.model);
-      const res = await fetchWithTimeout(url.toString(), {}, 50_000);
+      const res = await fetchWithTimeout(url.toString(), {}, 35_000, request.signal);
       if (!res.ok) throw await responseError(res, this.name);
       const text = (await res.text()).trim();
       if (!text) throw new ProviderError("The free endpoint returned an empty answer.");

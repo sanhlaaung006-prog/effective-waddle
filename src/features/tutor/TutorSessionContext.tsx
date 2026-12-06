@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { offlineAnswer, retrieve } from "../../lib/rag";
 import { useStudyData } from "../../state/StudyDataContext";
-import { askTutor, friendlyProviderError } from "./tutor.service";
+import { askTutor, friendlyProviderError, type TutorResult } from "./tutor.service";
+import { askGateway } from "./gateway";
 
 export interface ChatMsg {
   id: string;
@@ -18,7 +19,9 @@ interface TutorSessionContextValue {
   messages: ChatMsg[];
   loading: boolean;
   progress: string[];
+  elapsedSeconds: number;
   sendMessage: (question: string) => Promise<void>;
+  cancelRequest: () => void;
   clearConversation: () => void;
 }
 
@@ -41,13 +44,27 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<ChatMsg[]>([WELCOME]);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState<string[]>([]);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!loading) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - started) / 1000));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [loading]);
 
   const sendMessage = useCallback(
     async (raw: string) => {
       const question = raw.trim();
       if (!question || loading) return;
+      const controller = new AbortController();
+      abortRef.current = controller;
       setMessages((current) => [...current, { id: messageId(), role: "user", content: question }]);
       setLoading(true);
+      setElapsedSeconds(0);
       setProgress([]);
 
       try {
@@ -74,12 +91,19 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        const result = await askTutor({
-          question,
-          settings,
-          chunks: hits,
-          onProgress: (step) => setProgress((current) => [...current, step]),
-        });
+        let result: TutorResult;
+        if (settings.connection === "gateway") {
+          setProgress(["Routing through the Rust gateway…"]);
+          result = await askGateway({ question, settings, chunks: hits, signal: controller.signal });
+        } else {
+          result = await askTutor({
+            question,
+            settings,
+            chunks: hits,
+            onProgress: (step) => setProgress((current) => [...current, step]),
+            signal: controller.signal,
+          });
+        }
         setMessages((current) => [
           ...current,
           {
@@ -97,6 +121,19 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
           },
         ]);
       } catch (error) {
+        if (controller.signal.aborted) {
+          setMessages((current) => [
+            ...current,
+            {
+              id: messageId(),
+              role: "assistant",
+              content: "Request cancelled. You can retry the question or switch to Offline mode in Settings.",
+              layersUsed: 0,
+              label: "Cancelled",
+            },
+          ]);
+          return;
+        }
         const offline = offlineAnswer(question, allChunks);
         setMessages((current) => [
           ...current,
@@ -112,6 +149,7 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
           },
         ]);
       } finally {
+        if (abortRef.current === controller) abortRef.current = null;
         setLoading(false);
         setProgress([]);
       }
@@ -124,10 +162,12 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
       messages,
       loading,
       progress,
+      elapsedSeconds,
       sendMessage,
+      cancelRequest: () => abortRef.current?.abort(),
       clearConversation: () => setMessages([WELCOME]),
     }),
-    [messages, loading, progress, sendMessage]
+    [messages, loading, progress, elapsedSeconds, sendMessage]
   );
 
   return <TutorSessionContext.Provider value={value}>{children}</TutorSessionContext.Provider>;

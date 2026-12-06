@@ -1,6 +1,8 @@
+import { GATEWAY_URL, gatewayAvailable } from "../../config/env";
+
 /* AI connection configuration. Keyless public endpoints are the default; private providers remain optional. */
 
-export type ConnectionMode = "offline" | "free" | "custom";
+export type ConnectionMode = "gateway" | "offline" | "free" | "custom";
 
 export interface CustomAiConfig {
   providerId: string;
@@ -105,7 +107,7 @@ export const CUSTOM_PROVIDERS: CustomProviderPreset[] = [
 ];
 
 export const DEFAULT_SETTINGS: AiSettings = {
-  connection: "free",
+  connection: GATEWAY_URL ? "gateway" : "free",
   freeProviderId: FREE_PROVIDERS[0].id,
   custom: {
     providerId: "openai",
@@ -127,6 +129,7 @@ export function customPresetFor(settings: AiSettings): CustomProviderPreset {
 
 /** Free mode needs no setup. Custom mode is usable when its endpoint/models exist and a key is supplied if required. */
 export function isTutorOnline(settings: AiSettings): boolean {
+  if (settings.connection === "gateway") return gatewayAvailable;
   if (settings.connection === "free") return true;
   if (settings.connection === "offline") return false;
   const preset = customPresetFor(settings);
@@ -135,7 +138,10 @@ export function isTutorOnline(settings: AiSettings): boolean {
 }
 
 export function connectionLabel(settings: AiSettings): string {
+  if (settings.connection === "gateway") return "Rust gateway";
   if (settings.connection === "free") return `${freeProviderFor(settings).name} · free`;
   if (settings.connection === "offline") return "Offline knowledge base";
   return customPresetFor(settings).name;
 }
+
+export { gatewayAvailable };

@@ -12,7 +12,9 @@
     "cap:sync": "npm run build && cap sync android",
     "cap:open": "cap open android",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "gateway:dev": "cargo run --manifest-path server/Cargo.toml",
+    "gateway:check": "cargo check --manifest-path server/Cargo.toml"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",

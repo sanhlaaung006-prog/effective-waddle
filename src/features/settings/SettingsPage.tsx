@@ -8,25 +8,36 @@ import {
   connectionLabel,
   customPresetFor,
   freeProviderFor,
+  gatewayAvailable,
   type ConnectionMode,
 } from "./ai-settings";
 import { testConnection } from "../tutor/tutor.service";
+import { testGateway } from "../tutor/gateway";
 
-const CONNECTION_OPTIONS: { id: ConnectionMode; title: string; description: string }[] = [
+const CONNECTION_OPTIONS: { id: ConnectionMode; title: string; description: string; available: boolean }[] = [
+  {
+    id: "gateway",
+    title: "Rust gateway",
+    description: gatewayAvailable ? "Server-managed providers and concurrency." : "Set VITE_TUTORTWIN_GATEWAY_URL to enable.",
+    available: gatewayAvailable,
+  },
   {
     id: "free",
     title: "Free online",
     description: "Anonymous public endpoint. No account, key or setup.",
+    available: true,
   },
   {
     id: "offline",
     title: "Offline only",
     description: "Use the built-in curriculum. No network requests.",
+    available: true,
   },
   {
     id: "custom",
     title: "Private provider",
     description: "Your own OpenAI-compatible endpoint or local server.",
+    available: true,
   },
 ];
 
@@ -63,7 +74,7 @@ export function SettingsPage() {
     setTesting(true);
     setTestResult("");
     try {
-      setTestResult(await testConnection(settings));
+      setTestResult(settings.connection === "gateway" ? await testGateway() : await testConnection(settings));
     } catch (error) {
       setTestResult(error instanceof Error ? error.message : String(error));
     } finally {
@@ -90,6 +101,7 @@ export function SettingsPage() {
               role="radio"
               aria-checked={settings.connection === option.id}
               className={`connection-option ${settings.connection === option.id ? "active" : ""}`}
+              disabled={!option.available}
               onClick={() => setConnection(option.id)}
             >
               <span className="connection-radio" />
@@ -121,6 +133,19 @@ export function SettingsPage() {
                   Read the official endpoint documentation <Icon name="arrow-right" size={13} />
                 </a>
               </div>
+            </div>
+          </div>
+        )}
+
+        {settings.connection === "gateway" && (
+          <div className="notice">
+            <Icon name="shield" size={18} />
+            <div>
+              <strong>Server-managed provider access</strong>
+              <p>
+                The Rust gateway handles async requests, provider health, failover and private keys.
+                No provider credentials are sent to or stored in this browser.
+              </p>
             </div>
           </div>
         )}

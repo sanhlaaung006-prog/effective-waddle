@@ -35,6 +35,7 @@ export interface AskTutorOptions {
   chunks: Chunk[];
   /** Live progress for the UI while a multi-layer request is in flight. */
   onProgress?: (step: string) => void;
+  signal?: AbortSignal;
 }
 
 /**
@@ -48,6 +49,7 @@ export async function askTutor({
   settings,
   chunks,
   onProgress,
+  signal,
 }: AskTutorOptions): Promise<TutorResult> {
   const provider = createTutorProvider(settings);
   const steps: string[] = [];
@@ -73,6 +75,7 @@ export async function askTutor({
         content: `Retrieved context:\n${context}\n\nStudent question: ${question}\n\nIf this needs multi-step reasoning, derivation, comparison or careful evaluation, start your reply with the exact token ROUTE:REASONING on its own first line, then give your best draft. Otherwise answer directly and teach step by step.`,
       },
     ],
+    signal,
   });
 
   const flagged = /^\s*ROUTE:REASONING/i.test(layer1);
@@ -110,6 +113,7 @@ export async function askTutor({
           content: `Retrieved context:\n${context}\n\nStudent question: ${question}\n\nA fast first draft said:\n${provider.isPublicFree ? draft.slice(0, 3000) : draft}\n\nProduce the final teaching answer. Correct any errors, show clean step-by-step working, explain why each step works, and finish with one quick check question.`,
         },
       ],
+      signal,
     });
     emit("Layer 2 finished — the answer has been checked and refined.");
     return {
