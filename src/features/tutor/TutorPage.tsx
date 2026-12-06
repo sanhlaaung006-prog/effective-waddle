@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/ui/Icon";
+import { PageHeader } from "../../components/ui/PageHeader";
 import { useStudyData } from "../../state/StudyDataContext";
 import { useTutorSession } from "./TutorSessionContext";
 
 const QUICK_PROMPTS = [
-  "Explain Pythagoras with an example",
-  "How do I calculate percentage change?",
-  "Solve step by step: a ladder 5 m from a wall reaches 12 m up — how long is it?",
+  "Explain Pythagoras simply",
+  "Help with percentage change",
   "Quiz me on fractions",
-  "What is the difference between acids and alkalis?",
-  "Explain Newton's second law simply",
+  "Acids vs alkalis",
+  "Explain Newton’s second law",
 ];
 
 export function TutorPage() {
-  const { settings, online, connectionName } = useStudyData();
+  const { settings, online } = useStudyData();
   const { messages, loading, progress, elapsedSeconds, sendMessage, cancelRequest, clearConversation } = useTutorSession();
   const [input, setInput] = useState("");
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -40,36 +40,30 @@ export function TutorPage() {
     void sendMessage(question);
   }
 
+  const modeLabel = settings.connection === "free"
+    ? "Free online"
+    : settings.connection === "offline"
+      ? "Offline"
+      : "Private provider";
+
   return (
     <section className="page tutor-page">
-      <div className="section-head">
-        <div>
-          <h2>AI Tutor</h2>
-          <p className="muted">
-            {settings.connection === "gateway"
-              ? "Rust gateway · server-managed providers and failover"
-              : settings.connection === "free"
-                ? "Free public model · no account or API key needed"
-                : settings.connection === "offline"
-                  ? "Local knowledge-base mode · no network requests"
-                  : `${connectionName} · fast and reasoning models`}
-            {settings.deepMode ? " · Deep mode on" : ""}
-          </p>
-        </div>
-        <div className="tutor-status-actions">
-          <span className={`api-pill ${online ? "on" : ""}`}>
-            <span className="status-dot" />
-            {settings.connection === "gateway"
-              ? "Gateway"
-              : settings.connection === "free"
-                ? "Free online"
-                : settings.connection === "offline"
-                  ? "Offline"
-                  : "Private provider"}
-          </span>
-          <button className="btn btn-ghost btn-small" type="button" onClick={clearConversation} disabled={loading}>Clear chat</button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="AI TUTOR"
+        title="Ask. Understand. Try it yourself."
+        description="Get a clear explanation, then check it with a quick practice question."
+        action={
+          <div className="tutor-status-actions">
+            <span className={`api-pill ${online ? "on" : ""}`}>
+              <span className="status-dot" />
+              {modeLabel}{settings.deepMode ? " · Deep" : ""}
+            </span>
+            <button className="btn btn-ghost btn-small" type="button" onClick={clearConversation} disabled={loading}>
+              Clear chat
+            </button>
+          </div>
+        }
+      />
 
       <div className="quick-row" aria-label="Suggested questions">
         {QUICK_PROMPTS.map((prompt) => (
@@ -92,7 +86,7 @@ export function TutorPage() {
                 {message.steps && message.steps.length > 0 && (
                   <details className="steps">
                     <summary>
-                      How the agent answered · {message.layersUsed === 2 ? "2 layers" : message.layersUsed === 1 ? "Layer 1" : "offline"}
+                      How this answer was made · {message.layersUsed === 2 ? "2 passes" : message.layersUsed === 1 ? "1 pass" : "offline"}
                     </summary>
                     <ol>
                       {message.steps.map((step, index) => <li key={index}>{step}</li>)}
@@ -125,7 +119,7 @@ export function TutorPage() {
             maxLength={4000}
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder={online ? "Ask a maths problem, science concept or essay question…" : "Ask about the built-in curriculum…"}
+            placeholder={online ? "Ask about a topic or paste a problem…" : "Ask about the built-in lessons…"}
             aria-label="Ask the tutor"
           />
           {loading && (
@@ -138,9 +132,11 @@ export function TutorPage() {
           </button>
         </form>
       </div>
-      <p className="muted small-note">
-        Free public AI is best-effort and rate-limited. Do not enter personal information; verify important answers.
-      </p>
+      {settings.connection === "free" && (
+        <p className="muted small-note">
+          Free public AI can be slow or unavailable. Avoid personal information and check important answers.
+        </p>
+      )}
     </section>
   );
 }

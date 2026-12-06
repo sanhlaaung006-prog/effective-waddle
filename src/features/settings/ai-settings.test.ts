@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, freeProviderFor, isTutorOnline } from "./ai-settings";
+import { DEFAULT_SETTINGS, freeProviderFor, isTutorOnline, normalizeSettings } from "./ai-settings";
 
 describe("AI settings", () => {
   it("starts with a keyless online provider", () => {
@@ -17,5 +17,11 @@ describe("AI settings", () => {
         custom: { ...DEFAULT_SETTINGS.custom, providerId: "openai", apiKey: "" },
       })
     ).toBe(false);
+  });
+
+  it("retires the removed gateway mode safely when loading old settings", () => {
+    const migrated = normalizeSettings({ ...DEFAULT_SETTINGS, connection: "gateway" });
+    expect(migrated.connection).toBe("free");
+    expect(isTutorOnline(migrated)).toBe(true);
   });
 });

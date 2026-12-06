@@ -1,8 +1,6 @@
-import { GATEWAY_URL, gatewayAvailable } from "../../config/env";
-
 /* AI connection configuration. Keyless public endpoints are the default; private providers remain optional. */
 
-export type ConnectionMode = "gateway" | "offline" | "free" | "custom";
+export type ConnectionMode = "free" | "offline" | "custom";
 
 export interface CustomAiConfig {
   providerId: string;
@@ -47,8 +45,8 @@ export const FREE_PROVIDERS: FreeProviderPreset[] = [
     modelsUrl: "https://text.pollinations.ai/models",
     model: "openai-fast",
     plainTextUrl: "https://text.pollinations.ai",
-    description: "Free, anonymous, OpenAI-compatible public text endpoint. No account or API key.",
-    rateLimitNote: "Best effort, one request at a time with a public cooldown and daily cap. Answers may be slower or unavailable.",
+    description: "Free, anonymous AI. No account or API key.",
+    rateLimitNote: "Best effort with public rate limits. Answers may be slower or unavailable.",
     maxPromptChars: 12000,
   },
 ];
@@ -61,7 +59,7 @@ export const CUSTOM_PROVIDERS: CustomProviderPreset[] = [
     apiKey: "",
     fastModel: "gpt-4o-mini",
     reasoningModel: "gpt-4o",
-    hint: "Private provider. Requires an API key; browser calls should move behind a backend proxy before launch.",
+    hint: "Uses your OpenAI API key.",
     requiresKey: true,
   },
   {
@@ -71,7 +69,7 @@ export const CUSTOM_PROVIDERS: CustomProviderPreset[] = [
     apiKey: "",
     fastModel: "deepseek-chat",
     reasoningModel: "deepseek-reasoner",
-    hint: "Uses separate fast and reasoning models. Requires a DeepSeek API key.",
+    hint: "Uses your DeepSeek API key.",
     requiresKey: true,
   },
   {
@@ -81,7 +79,7 @@ export const CUSTOM_PROVIDERS: CustomProviderPreset[] = [
     apiKey: "",
     fastModel: "openai/gpt-4o-mini",
     reasoningModel: "openai/gpt-4o",
-    hint: "One provider account with many model choices. Requires an API key.",
+    hint: "Uses your OpenRouter API key.",
     requiresKey: true,
   },
   {
@@ -91,7 +89,7 @@ export const CUSTOM_PROVIDERS: CustomProviderPreset[] = [
     apiKey: "",
     fastModel: "gemini-2.0-flash",
     reasoningModel: "gemini-2.0-flash-thinking-exp",
-    hint: "Gemini's OpenAI-compatible endpoint. Requires a Google AI API key.",
+    hint: "Uses your Google AI API key.",
     requiresKey: true,
   },
   {
@@ -101,13 +99,13 @@ export const CUSTOM_PROVIDERS: CustomProviderPreset[] = [
     apiKey: "",
     fastModel: "llama3.1",
     reasoningModel: "qwen2.5:14b",
-    hint: "Any OpenAI-compatible endpoint. Local Ollama servers can leave the key blank.",
+    hint: "Any OpenAI-compatible endpoint. Local servers can leave the key blank.",
     requiresKey: false,
   },
 ];
 
 export const DEFAULT_SETTINGS: AiSettings = {
-  connection: GATEWAY_URL ? "gateway" : "free",
+  connection: "free",
   freeProviderId: FREE_PROVIDERS[0].id,
   custom: {
     providerId: "openai",
@@ -119,29 +117,48 @@ export const DEFAULT_SETTINGS: AiSettings = {
   deepMode: false,
 };
 
+/** Sanitize persisted settings so retired or malformed values fall back to keyless online mode. */
+export function normalizeSettings(value: unknown): AiSettings {
+  const raw = (value && typeof value === "object" ? value : {}) as Partial<AiSettings> & {
+    connection?: string;
+  };
+  const connection: ConnectionMode =
+    raw.connection === "offline" || raw.connection === "custom" || raw.connection === "free"
+      ? raw.connection
+      : "free";
+
+  return {
+    connection,
+    freeProviderId: FREE_PROVIDERS.some((provider) => provider.id === raw.freeProviderId)
+      ? raw.freeProviderId!
+      : DEFAULT_SETTINGS.freeProviderId,
+    custom: {
+      ...DEFAULT_SETTINGS.custom,
+      ...(raw.custom && typeof raw.custom === "object" ? raw.custom : {}),
+    },
+    deepMode: Boolean(raw.deepMode),
+  };
+}
+
 export function freeProviderFor(settings: AiSettings): FreeProviderPreset {
-  return FREE_PROVIDERS.find((p) => p.id === settings.freeProviderId) ?? FREE_PROVIDERS[0];
+  return FREE_PROVIDERS.find((provider) => provider.id === settings.freeProviderId) ?? FREE_PROVIDERS[0];
 }
 
 export function customPresetFor(settings: AiSettings): CustomProviderPreset {
-  return CUSTOM_PROVIDERS.find((p) => p.id === settings.custom.providerId) ?? CUSTOM_PROVIDERS[0];
+  return CUSTOM_PROVIDERS.find((provider) => provider.id === settings.custom.providerId) ?? CUSTOM_PROVIDERS[0];
 }
 
 /** Free mode needs no setup. Custom mode is usable when its endpoint/models exist and a key is supplied if required. */
 export function isTutorOnline(settings: AiSettings): boolean {
-  if (settings.connection === "gateway") return gatewayAvailable;
   if (settings.connection === "free") return true;
   if (settings.connection === "offline") return false;
   const preset = customPresetFor(settings);
-  const c = settings.custom;
-  return Boolean(c.baseUrl && c.fastModel && (!preset.requiresKey || c.apiKey.trim()));
+  const config = settings.custom;
+  return Boolean(config.baseUrl && config.fastModel && (!preset.requiresKey || config.apiKey.trim()));
 }
 
 export function connectionLabel(settings: AiSettings): string {
-  if (settings.connection === "gateway") return "Rust gateway";
-  if (settings.connection === "free") return `${freeProviderFor(settings).name} · free`;
-  if (settings.connection === "offline") return "Offline knowledge base";
+  if (settings.connection === "free") return "Free online";
+  if (settings.connection === "offline") return "Offline";
   return customPresetFor(settings).name;
 }
-
-export { gatewayAvailable };

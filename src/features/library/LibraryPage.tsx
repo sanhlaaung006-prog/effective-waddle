@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/ui/Icon";
+import { PageHeader } from "../../components/ui/PageHeader";
 import { retrieve } from "../../lib/rag";
 import { useStudyData } from "../../state/StudyDataContext";
 
 export function LibraryPage() {
-  const { docs, allChunks, chunkCount, addDocument, removeDocument } = useStudyData();
+  const { docs, allChunks, addDocument, removeDocument } = useStudyData();
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
@@ -23,129 +24,134 @@ export function LibraryPage() {
     if (fileRef.current) fileRef.current.value = "";
   }
 
+  function addPastedNote() {
+    if (!text.trim()) return;
+    addDocument(title, text);
+    setTitle("");
+    setText("");
+  }
+
   return (
     <section className="page">
-      <div className="section-head">
-        <div>
-          <h2>Library</h2>
-          <p className="muted">
-            Import papers or notes as plain text. They are chunked and indexed in your browser,
-            then retrieved as context when you ask the tutor a question.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="YOUR NOTES"
+        title="A library that helps you learn"
+        description="Add papers or notes. The tutor can use them when answering your questions."
+      />
 
-      <div className="stat-row three">
-        <div className="stat card"><strong>{docs.length}</strong><span>Documents imported</span></div>
-        <div className="stat card"><strong>{chunkCount}</strong><span>Chunks indexed</span></div>
-        <div className="stat card"><strong>{allChunks.length}</strong><span>Total searchable chunks</span></div>
-      </div>
-      <p className="muted small-note">Includes the 25 built-in curriculum lessons.</p>
+      <div className="library-grid">
+        <section className="card library-card">
+          <div className="library-card-head">
+            <span className="feature-icon"><Icon name="file" size={20} /></span>
+            <div>
+              <h2>Add study material</h2>
+              <p>Paste text or choose a text file.</p>
+            </div>
+          </div>
 
-      <div className="card panel-block">
-        <h3>Import a paper</h3>
-        <div className="import-row">
-          <button className="btn btn-primary" type="button" onClick={() => fileRef.current?.click()}>
-            <Icon name="file" size={16} /> Choose text files
-          </button>
           <input
-            ref={fileRef}
-            type="file"
-            accept=".txt,.md,.text"
-            multiple
-            hidden
-            onChange={(event) => void onFiles(event.target.files)}
-          />
-          <span className="muted">.txt, .md or .text — or paste text below</span>
-        </div>
-        <input
-          type="text"
-          className="input-full"
-          placeholder="Title — e.g. IGCSE Physics 0625 Paper 2 notes"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          aria-label="Document title"
-        />
-        <textarea
-          className="textarea-full"
-          rows={6}
-          placeholder="Paste paper text or your notes here. The tutor will retrieve relevant passages when answering."
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          aria-label="Document text"
-        />
-        <button
-          className="btn btn-ghost"
-          type="button"
-          disabled={!text.trim()}
-          onClick={() => {
-            addDocument(title, text);
-            setTitle("");
-            setText("");
-          }}
-        >
-          Index this text <Icon name="arrow-right" size={16} />
-        </button>
-
-        {docs.length > 0 && (
-          <ul className="doc-list">
-            {docs.map((doc) => (
-              <li key={doc.id} className="doc-item">
-                <div>
-                  <strong>{doc.title}</strong>
-                  <small>
-                    {doc.chunks.length} chunks · {(doc.chars / 1000).toFixed(1)}k chars · {new Date(doc.addedAt).toLocaleDateString("en-GB")}
-                  </small>
-                </div>
-                <button className="btn btn-ghost btn-small danger" type="button" onClick={() => removeDocument(doc.id)}>
-                  <Icon name="trash" size={14} /> Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="card panel-block">
-        <h3>Test retrieval</h3>
-        <p className="muted">See which passages would be supplied to the tutor as context.</p>
-        <div className="search-field">
-          <Icon name="search" size={16} />
-          <input
-            type="search"
+            type="text"
             className="input-full"
-            placeholder="e.g. Newton's second law"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            aria-label="Test retrieval"
+            placeholder="Title, e.g. Physics revision notes"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            aria-label="Document title"
           />
+          <textarea
+            className="textarea-full"
+            rows={6}
+            placeholder="Paste your notes or paper text here…"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            aria-label="Document text"
+          />
+          <div className="library-actions">
+            <button className="btn btn-primary" type="button" disabled={!text.trim()} onClick={addPastedNote}>
+              Add to library <Icon name="plus" size={15} />
+            </button>
+            <button className="btn btn-secondary" type="button" onClick={() => fileRef.current?.click()}>
+              Choose a file
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".txt,.md,.text"
+              multiple
+              hidden
+              onChange={(event) => void onFiles(event.target.files)}
+            />
+          </div>
+          <p className="field-help">Supports .txt, .md and .text. Your files stay on this device.</p>
+        </section>
+
+        <section className="card library-card">
+          <div className="library-card-head">
+            <span className="feature-icon"><Icon name="search" size={20} /></span>
+            <div>
+              <h2>Find a passage</h2>
+              <p>Search your notes and built-in lessons.</p>
+            </div>
+          </div>
+          <div className="search-field">
+            <Icon name="search" size={16} />
+            <input
+              type="search"
+              className="input-full"
+              placeholder="Try “Newton’s second law”"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search study material"
+            />
+          </div>
+          {search.trim() && (
+            <div className="retrieval-results">
+              {hits.length === 0 ? (
+                <p className="empty-search">No matching passage. Try a shorter phrase or another keyword.</p>
+              ) : (
+                hits.map((hit) => (
+                  <article key={hit.chunk.id} className="retrieval-item">
+                    <strong>{hit.chunk.sourceTitle}</strong>
+                    <p>{hit.chunk.text.slice(0, 260)}{hit.chunk.text.length > 260 ? "…" : ""}</p>
+                  </article>
+                ))
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <section className="library-documents">
+        <div className="section-head">
+          <div>
+            <p className="eyebrow">SAVED ON THIS DEVICE</p>
+            <h2>Your documents</h2>
+          </div>
+          <span className="count-pill">{docs.length}</span>
         </div>
-        {search.trim() && (
-          <div className="retrieval-results">
-            {hits.length === 0 ? (
-              <p className="muted">No chunks matched. Import a paper on this topic, or try different keywords.</p>
-            ) : (
-              hits.map((hit, index) => (
-                <div key={hit.chunk.id} className="retrieval-item">
-                  <strong>#{index + 1} {hit.chunk.sourceTitle}</strong>
-                  <small>score {hit.score.toFixed(1)}</small>
-                  <p>{hit.chunk.text.slice(0, 300)}{hit.chunk.text.length > 300 ? "…" : ""}</p>
-                </div>
-              ))
-            )}
+
+        {docs.length === 0 ? (
+          <div className="empty-state card compact">
+            <Icon name="book" size={24} />
+            <h3>Your library is ready when you are</h3>
+            <p>Add notes above and they will become available to the tutor.</p>
+          </div>
+        ) : (
+          <div className="document-list">
+            {docs.map((doc) => (
+              <article key={doc.id} className="document-item">
+                <span className="document-icon"><Icon name="file" size={18} /></span>
+                <span className="document-copy">
+                  <strong>{doc.title}</strong>
+                  <small>{new Date(doc.addedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small>
+                </span>
+                <button className="icon-button danger" type="button" onClick={() => removeDocument(doc.id)} aria-label={`Remove ${doc.title}`}>
+                  <Icon name="trash" size={16} />
+                </button>
+              </article>
+            ))}
           </div>
         )}
-      </div>
-
-      <div className="card panel-block">
-        <h3>From prototype to platform</h3>
-        <ol className="roadmap">
-          <li><strong>Web MVP:</strong> curriculum, quizzes, flashcards and browser-based retrieval.</li>
-          <li><strong>Online platform:</strong> accounts, cloud sync, semantic search and a secure AI proxy.</li>
-          <li><strong>Mobile packaging:</strong> wrap the validated product with Capacitor for Android.</li>
-          <li><strong>Optional model work:</strong> evaluate a small model distilled from original Q&amp;A.</li>
-        </ol>
-      </div>
+      </section>
     </section>
   );
 }

@@ -29,8 +29,10 @@ function AppRoutes() {
           <Routes location={location}>
             <Route path="/" element={<HomePage />} />
             <Route path="/learn" element={<LearnPage />} />
+            <Route path="/learn/subject/:subjectId" element={<LearnPage />} />
             <Route path="/learn/:topicId" element={<LearnPage />} />
             <Route path="/quiz" element={<QuizPage />} />
+            <Route path="/quiz/subject/:subjectId" element={<QuizPage />} />
             <Route path="/quiz/:topicId" element={<QuizPage />} />
             <Route path="/cards" element={<FlashcardsPage />} />
             <Route path="/tutor" element={<TutorPage />} />

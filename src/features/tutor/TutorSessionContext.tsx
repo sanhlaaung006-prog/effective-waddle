@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { offlineAnswer, retrieve } from "../../lib/rag";
 import { useStudyData } from "../../state/StudyDataContext";
 import { askTutor, friendlyProviderError, type TutorResult } from "./tutor.service";
-import { askGateway } from "./gateway";
 
 export interface ChatMsg {
   id: string;
@@ -91,19 +90,13 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        let result: TutorResult;
-        if (settings.connection === "gateway") {
-          setProgress(["Routing through the Rust gateway…"]);
-          result = await askGateway({ question, settings, chunks: hits, signal: controller.signal });
-        } else {
-          result = await askTutor({
-            question,
-            settings,
-            chunks: hits,
-            onProgress: (step) => setProgress((current) => [...current, step]),
-            signal: controller.signal,
-          });
-        }
+        const result: TutorResult = await askTutor({
+          question,
+          settings,
+          chunks: hits,
+          onProgress: (step) => setProgress((current) => [...current, step]),
+          signal: controller.signal,
+        });
         setMessages((current) => [
           ...current,
           {

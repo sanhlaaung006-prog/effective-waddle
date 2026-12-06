@@ -1,100 +1,60 @@
 import { useEffect, type ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
-import { Icon, type IconName } from "../ui/Icon";
+import { Link, useLocation } from "react-router-dom";
+import { Icon } from "../ui/Icon";
 import { useStudyData } from "../../state/StudyDataContext";
 import { useTheme } from "../../state/ThemeContext";
-
-const NAV: { to: string; label: string; mobileLabel?: string; icon: IconName; end?: boolean }[] = [
-  { to: "/", label: "Home", icon: "home", end: true },
-  { to: "/learn", label: "Learn", icon: "book" },
-  { to: "/quiz", label: "Quiz", icon: "quiz" },
-  { to: "/cards", label: "Cards", icon: "cards" },
-  { to: "/tutor", label: "AI Tutor", mobileLabel: "Tutor", icon: "tutor" },
-  { to: "/library", label: "Library", icon: "library" },
-  { to: "/settings", label: "Settings", icon: "settings" },
-];
+import { OrbitalNav } from "./OrbitalNav";
+import { activeNavItem } from "./navigation";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { online, connectionName } = useStudyData();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
+  const active = activeNavItem(location.pathname);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <Link to="/" className="brand" aria-label="TutorTwin home">
-          <span className="brand-mark"><Icon name="book" size={21} /></span>
-          <span>
-            <strong>TutorTwin</strong>
-            <span>GED &amp; IGCSE study</span>
-          </span>
-        </Link>
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to study content</a>
 
-        <nav className="nav" aria-label="Main navigation">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
-            >
-              <Icon name={item.icon} size={18} />
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="side-footer">
-          <div className="side-status">
-            <span className={`status-dot ${online ? "on" : ""}`} />
-            <span>
-              {online ? "Tutor online" : "Offline tutor"}
-              <small>{connectionName}</small>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <Link to="/" className="brand" aria-label="TutorTwin home">
+            <span className="brand-mark"><Icon name="book" size={20} /></span>
+            <span className="brand-copy">
+              <strong>TutorTwin</strong>
+              <small>Learn at your pace</small>
             </span>
-          </div>
-          <button className="theme-toggle" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
-            <Icon name={theme === "dark" ? "sun" : "moon"} size={16} />
-            <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
-          </button>
-        </div>
-      </aside>
-
-      <main className="main">
-        <header className="mobile-bar">
-          <Link to="/" className="mobile-brand" aria-label="TutorTwin home">
-            <span className="brand-mark small"><Icon name="book" size={18} /></span>
-            <strong>TutorTwin</strong>
           </Link>
-          <div className="mobile-actions">
-            <span className={`api-pill ${online ? "on" : ""}`}>
+
+          <div className="topbar-context" aria-label={`Current section: ${active.label}`}>
+            <strong>{active.label}</strong>
+            <span>GED + IGCSE</span>
+          </div>
+
+          <div className="topbar-actions">
+            <span className={`connection-pill ${online ? "online" : ""}`} title={connectionName}>
               <span className="status-dot" />
-              {online ? "Online" : "Offline"}
+              <span>{online ? "Online" : "Offline"}</span>
             </span>
-            <button className="icon-button" type="button" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
+            <button
+              className="theme-button"
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            >
               <Icon name={theme === "dark" ? "sun" : "moon"} size={17} />
+              <span>{theme === "dark" ? "Light" : "Dark"}</span>
             </button>
           </div>
-        </header>
-        {children}
-      </main>
+        </div>
+      </header>
 
-      <nav className="bottom-nav" aria-label="Main navigation">
-        {NAV.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) => `bottom-item ${isActive ? "active" : ""}`}
-          >
-            <span className="bottom-icon"><Icon name={item.icon} size={20} /></span>
-            <span>{item.mobileLabel ?? item.label}</span>
-          </NavLink>
-        ))}
-      </nav>
+      <main id="main-content" className="main">{children}</main>
+      <OrbitalNav />
     </div>
   );
 }

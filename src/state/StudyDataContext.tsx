@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type Dispatch, type ReactNode, type
 import { ALL_TOPICS } from "../data/curriculum";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { chunkText, curriculumChunks, type Chunk, type ImportedDoc } from "../lib/rag";
-import { DEFAULT_SETTINGS, isTutorOnline, connectionLabel, type AiSettings } from "../features/settings/ai-settings";
+import { DEFAULT_SETTINGS, isTutorOnline, connectionLabel, normalizeSettings, type AiSettings } from "../features/settings/ai-settings";
 
 export type { ImportedDoc };
 
@@ -34,13 +34,32 @@ interface StudyDataContextValue {
 
 const StudyDataContext = createContext<StudyDataContextValue | null>(null);
 
+function initialSettings(): AiSettings {
+  try {
+    const current = localStorage.getItem("tt_settings_v3");
+    if (current) return normalizeSettings(JSON.parse(current));
+    // Preserve settings from earlier builds while migrating retired connection modes.
+    const previous = localStorage.getItem("tt_settings_v2");
+    if (previous) return normalizeSettings(JSON.parse(previous));
+  } catch {
+    // Fall back to keyless online mode when local storage is unavailable.
+  }
+  return DEFAULT_SETTINGS;
+}
+
 export function StudyDataProvider({ children }: { children: ReactNode }) {
   const [completed, setCompleted] = useLocalStorage<Record<string, boolean>>("tt_completed_v1", {});
   const [quizBest, setQuizBest] = useLocalStorage<Record<string, number>>("tt_quizbest_v1", {});
   const [knownCards, setKnownCards] = useLocalStorage<Record<string, boolean>>("tt_cards_v1", {});
   const [docs, setDocs] = useLocalStorage<ImportedDoc[]>("tt_docs_v1", []);
-  // v2 intentionally replaces the old key-first settings shape with keyless-first defaults.
-  const [settings, setSettings] = useLocalStorage<AiSettings>("tt_settings_v2", DEFAULT_SETTINGS);
+  const [storedSettings, setStoredSettings] = useLocalStorage<AiSettings>("tt_settings_v3", initialSettings());
+  const settings = useMemo(() => normalizeSettings(storedSettings), [storedSettings]);
+  const setSettings: Dispatch<SetStateAction<AiSettings>> = (action) => {
+    setStoredSettings((current) => {
+      const normalized = normalizeSettings(current);
+      return normalizeSettings(typeof action === "function" ? action(normalized) : action);
+    });
+  };
 
   const allChunks = useMemo<Chunk[]>(() => {
     const fromDocs = docs.flatMap((doc) =>
@@ -92,7 +111,7 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
   }
 
   function clearStudyData() {
-    const keys = ["tt_completed_v1", "tt_quizbest_v1", "tt_cards_v1", "tt_docs_v1", "tt_settings_v1", "tt_settings_v2"];
+    const keys = ["tt_completed_v1", "tt_quizbest_v1", "tt_cards_v1", "tt_docs_v1", "tt_settings_v1", "tt_settings_v2", "tt_settings_v3"];
     keys.forEach((key) => localStorage.removeItem(key));
     window.location.reload();
   }

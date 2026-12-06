@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { SUBJECTS } from "../../data/curriculum";
 import { Icon } from "../../components/ui/Icon";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { CatalogDialog } from "../../components/study/CatalogDialog";
 import { useStudyData } from "../../state/StudyDataContext";
 import { buildDeck, shuffleDeck } from "./deck";
 
@@ -10,6 +12,7 @@ export function FlashcardsPage() {
   const [deck, setDeck] = useState(() => buildDeck("all"));
   const [cardIndex, setCardIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const card = deck[cardIndex];
 
   function resetDeck(subjectId: string, shuffle = false) {
@@ -19,35 +22,34 @@ export function FlashcardsPage() {
     setFlipped(false);
   }
 
+  const deckLabel = deckSubject === "all"
+    ? "All subjects"
+    : SUBJECTS.find((subject) => subject.id === deckSubject)?.name ?? "Study deck";
+  const progress = deck.length ? Math.round(((cardIndex + 1) / deck.length) * 100) : 0;
+
   return (
-    <section className="page narrow">
-      <div className="section-head">
-        <div>
-          <h2>Flashcards</h2>
-          <p className="muted">Select a card to flip it. Mark what you know to track revision.</p>
-        </div>
-      </div>
+    <section className="page flashcards-page">
+      <PageHeader
+        eyebrow="REVIEW"
+        title="A few cards. One clear idea."
+        description="Flip a card, check yourself, then mark what you know."
+        action={
+          <button className="btn btn-secondary" type="button" onClick={() => setPickerOpen(true)}>
+            {deckLabel} <Icon name="arrow-right" size={15} />
+          </button>
+        }
+      />
 
       <div className="card-controls">
-        <select
-          className="select-inline"
-          value={deckSubject}
-          onChange={(event) => {
-            setDeckSubject(event.target.value);
-            resetDeck(event.target.value);
-          }}
-          aria-label="Deck subject"
-        >
-          <option value="all">All subjects</option>
-          {SUBJECTS.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
-        </select>
-        <button className="btn btn-ghost btn-small" type="button" onClick={() => resetDeck(deckSubject, true)}>
-          <Icon name="shuffle" size={15} /> Shuffle
+        <span>{deck.length ? `Card ${cardIndex + 1} of ${deck.length}` : "No cards"}</span>
+        <span className="control-divider" />
+        <span>{knownCount} marked as known</span>
+        <button className="text-link" type="button" onClick={() => resetDeck(deckSubject, true)}>
+          <Icon name="shuffle" size={14} /> Shuffle
         </button>
-        <span className="muted">
-          {deck.length ? `${cardIndex + 1} / ${deck.length}` : "0"} · known: {knownCount}
-        </span>
       </div>
+
+      <div className="progress-track card-progress"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>
 
       {card ? (
         <>
@@ -60,7 +62,7 @@ export function FlashcardsPage() {
           >
             <span className="fc-tag">{card.subject} · {card.topic}</span>
             <span className="fc-body" key={flipped ? "back" : "front"}>{flipped ? card.back : card.front}</span>
-            <span className="fc-hint">{flipped ? "Select to see the question" : "Select to reveal the answer"}</span>
+            <span className="fc-hint">{flipped ? "Tap to see the question" : "Tap to reveal the answer"}</span>
           </button>
 
           <div className="card-nav">
@@ -76,7 +78,7 @@ export function FlashcardsPage() {
               <Icon name="arrow-left" size={16} /> Previous
             </button>
             <button
-              className={`btn ${knownCards[card.id] ? "btn-primary" : "btn-ghost"}`}
+              className={`btn ${knownCards[card.id] ? "btn-primary" : "btn-secondary"}`}
               type="button"
               onClick={() => toggleKnownCard(card.id)}
             >
@@ -96,8 +98,24 @@ export function FlashcardsPage() {
           </div>
         </>
       ) : (
-        <p className="muted">No cards in this deck yet.</p>
+        <div className="empty-state card">
+          <h2>No cards in this deck yet</h2>
+          <button className="btn btn-primary" type="button" onClick={() => setPickerOpen(true)}>Choose a deck</button>
+        </div>
       )}
+
+      <CatalogDialog
+        open={pickerOpen}
+        title="Choose a deck"
+        mode="subject"
+        allowAll
+        currentSubjectId={deckSubject}
+        onClose={() => setPickerOpen(false)}
+        onSelectSubject={(subjectId) => {
+          setDeckSubject(subjectId);
+          resetDeck(subjectId);
+        }}
+      />
     </section>
   );
 }

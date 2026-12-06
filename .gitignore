@@ -5,7 +5,4 @@ dist/
 # Capacitor native projects are generated (npx cap add android)
 android/
 ios/
-# Rust gateway
-server/target/
-server/.env
 *.log
