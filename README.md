@@ -1,9 +1,10 @@
 # TutorTwin
 
-An online-first, absolute-dark study platform for GED and IGCSE students. TutorTwin combines
-short lessons, focused quizzes, flashcards, a personal study library and a two-layer AI tutor.
-The product is a static React application with on-device progress and an offline tutor; provider
-keys are optional.
+An online-first adaptive learning and examination-preparation platform for GED and IGCSE students.
+TutorTwin combines structured lessons, a deterministic assessment engine, an evidence-based student
+model, spaced revision, a mistake notebook, examination simulation, a personal study library and a
+two-layer AI tutor. The product is a static React application with local-first persistence and an
+offline curriculum; provider keys are optional.
 
 ## Quick start
 
@@ -24,8 +25,9 @@ or separate backend to run.
 - **Hold-and-sweep navigation:** hold the floating orb, sweep toward a destination and release.
   A normal tap opens the same menu; keyboard navigation and visible destinations remain available.
 - **Fast command search:** press `Ctrl/Cmd + K` to find any lesson or jump to a study screen.
-- **Absolute-dark visual system:** a black and graphite monochrome interface with fine grid lines,
-  JetBrains Mono metadata, high-contrast type and no colored theme accents.
+- **Monochrome visual system:** absolute dark remains the default. An optional light theme uses the
+  same neutral identity. Fine grids, JetBrains Mono metadata and high-contrast type avoid generic
+  colored gradients.
 - **Full-screen AI workspace:** open AI chat from the top bar or navigation. The chat takes over
   the viewport, keeps a persistent local conversation archive, shows a live thinking state and
   reveals answers at 16 tokens per second. Stop or start a new conversation at any time.
@@ -33,8 +35,19 @@ or separate backend to run.
   flashcards and polished transitions make the app feel responsive without adding noise.
 - **Beginner-friendly catalogues:** choose a board, then a subject, then a short topic card. Dense
   descriptions, technical labels and long dropdowns are kept out of the main study flow.
-- **Focused study screens:** lessons, quizzes and flashcards each have one primary task and clear
-  next steps.
+- **Structured lessons:** objectives, explanation, worked demonstration, guided practice,
+  independent practice, assessment and summary are separate data-driven stages.
+- **Deterministic assessment:** multiple-choice, multiple-select, true/false, numeric, short-text,
+  matching and ordering questions share validated schemas and safe marking. Mathematical input uses
+  a recursive-descent parser, never JavaScript `eval` or an LLM.
+- **Adaptive learning:** mastery evidence combines correctness, difficulty, hints, independence,
+  recency, question diversity, repeated attempts and delayed recall.
+- **Spaced revision and mistakes:** objective-level schedules bring work back when retention needs
+  it; incorrect answers enter a notebook until a correct retry resolves them.
+- **Examination simulator:** timed original practice with flagging, question navigation, deterministic
+  marking and objective-level review. It is not presented as an official examination paper.
+- **Real analytics and milestones:** activity, XP, streaks, achievements and mastery are derived
+  only from saved lessons, answers, revision and exams.
 - **Reduced-motion support:** transitions respect the operating system preference.
 
 ## Tutor connections
@@ -76,57 +89,80 @@ reopened or deleted from the full-screen chat history.
 
 ```text
 src/
-  app/                    Router, lazy loading and route error isolation
+  app/                    Router, lazy loading, route error isolation and smoke tests
   components/
+    assessment/           Shared structured-question renderer and feedback
     layout/               Top bar, orbital navigation and route metadata
     study/                Subject/topic catalogues and accessible picker dialog
     ui/                   Reusable SVG icons and page headers
   features/
-    home/                 Study overview and quick actions
-    learn/                Subject picker, topic picker and lesson flow
-    quiz/                 Quiz picker, state and scoring
+    home/                 Adaptive study dashboard and explainable recommendations
+    learn/                Data-driven multi-stage lessons
+    quiz/                 Deterministic practice and revision mode
+    revision/             Objective-level spaced-repetition queue
+    mistakes/             Error notebook and retry workflow
+    exam/                 Timed examination simulator and review
+    analytics/            Mastery, activity and achievement views
     flashcards/           Deck generation, shuffling and revision
     tutor/                Provider adapters, two-layer service and persistent chat history
     library/              Document ingestion and passage retrieval
-    settings/             Connection modes and provider configuration
-  state/                  Study data and persistence providers
+    learning/             Student model, recommendations, achievements and context
+    settings/             Connection, theme, goal and data controls
+  state/                  Theme, toast, study data and learning providers
   hooks/                  Reusable hooks
-  lib/                    RAG engine and shared utilities
-  data/                   Curriculum source of truth
+  lib/
+    assessment/           Safe math parser and deterministic evaluator
+    storage/              IndexedDB persistence with a graceful fallback
+    rag.ts                Document indexing and retrieval
+  data/                   Curriculum packages, objectives and question bank
 ```
 
 Key design choices:
 
 - **URL-based routes** with lazy-loaded feature bundles and beginner-friendly selection steps.
 - **Provider interfaces** so new AI services can be added without rewriting tutor UI.
+- **Versioned curriculum hierarchy:** qualification → board → subject → unit → topic → objective →
+  lesson → questions. Packages carry schema versions and explicit verification status rather than
+  inventing syllabus years, papers or official endorsements.
+- **IndexedDB learning record:** attempts, objective mastery, mistakes, revision schedules, lesson
+  completion, XP, streaks and exam results use one versioned snapshot. LocalStorage is reserved
+  for lightweight preferences and legacy study data.
 - **Central study-data context** with versioned storage keys and one document-ingestion pipeline.
 - **Settings normalization** so retired or malformed persisted values cannot break the app.
 - **Persistent tutor conversations** with on-device history, generated titles and deletion controls.
 - **Error boundaries per route** so a feature failure does not blank the entire app.
-- **Unit tests** for curriculum integrity, RAG retrieval, settings defaults, provider behavior and chat streaming.
-- **Design tokens** for the monochrome dark interface, codified typography and reduced-motion support.
+- **Installable offline shell:** a versioned service worker caches the application and curriculum;
+  lesson completion and assessments work without a network.
+- **Unit and rendering tests** for curriculum integrity, question validation, safe mathematical
+  marking, mastery evidence, revision, mistakes, RAG, settings, providers, chat and page rendering.
+- **Design tokens** for monochrome dark and light interfaces, codified typography and reduced-motion support.
 - **No emoji-based UI icons.**
 
 ## Visual system
 
-TutorTwin is intentionally absolute dark: true-black backgrounds, graphite surfaces, white type and
-neutral status accents. There is no light mode or colored theme. Hairline edges, subtle grids,
-monospaced labels and small technical markers provide the cybernetic character without compromising
-readability. Higher-contrast system preferences receive stronger borders automatically.
+TutorTwin is absolute dark by default: true-black backgrounds, graphite surfaces, white type and
+neutral status accents. A light mode is available from the top bar or Settings. There are no colored
+theme accents in either mode. Hairline edges, subtle grids, monospaced labels and small technical
+markers provide the cybernetic character without compromising readability. Higher-contrast system
+preferences receive stronger borders automatically.
 
 ## Data and retrieval
 
-Imported text is split into overlapping chunks and indexed in the browser. Retrieval uses keyword
-scoring today; the service boundary allows embeddings and a vector database to replace it later.
-Progress, imported documents, settings and chat history use versioned `localStorage` keys.
+Imported text is split into overlapping chunks and indexed in the browser, so large paper libraries
+are retrieved rather than used for model training. Retrieval uses keyword scoring today; the service
+boundary allows embeddings and a vector database to replace it later. Imported documents and chat
+history use versioned local storage; structured learning evidence uses IndexedDB.
 
-Curriculum content is original study material aligned to Cambridge IGCSE (0580/0625/0620) and GED
-syllabi, not copied exam content.
+Curriculum content is original study material for Cambridge IGCSE and GED, including Mathematical
+Reasoning and Computer Science, not copied exam content. Official syllabus alignment is explicitly
+marked unverified until document-level review is completed. New curriculum packages and question
+banks validate before publication.
 
 ## Roadmap
 
-1. **Web MVP (current):** responsive study app, local progress, keyless online tutor and offline
-   fallback.
+1. **Adaptive web MVP (current):** versioned curriculum, structured lessons, deterministic
+   assessment, local mastery/revision/mistake evidence, exam simulation, analytics, installable
+   offline support and a keyless online tutor.
 2. **Online platform:** authentication, database, cloud sync, embeddings, observability and a
    server-side private-provider proxy only when those features are needed.
 3. **Mobile packaging (later):** wrap the validated product with Capacitor. Configuration is already

@@ -10,6 +10,10 @@ const FlashcardsPage = lazy(() => import("../features/flashcards/FlashcardsPage"
 const TutorPage = lazy(() => import("../features/tutor/TutorPage").then((module) => ({ default: module.TutorPage })));
 const LibraryPage = lazy(() => import("../features/library/LibraryPage").then((module) => ({ default: module.LibraryPage })));
 const SettingsPage = lazy(() => import("../features/settings/SettingsPage").then((module) => ({ default: module.SettingsPage })));
+const RevisionPage = lazy(() => import("../features/revision/RevisionPage").then((module) => ({ default: module.RevisionPage })));
+const MistakesPage = lazy(() => import("../features/mistakes/MistakesPage").then((module) => ({ default: module.MistakesPage })));
+const ExamPage = lazy(() => import("../features/exam/ExamPage").then((module) => ({ default: module.ExamPage })));
+const AnalyticsPage = lazy(() => import("../features/analytics/AnalyticsPage").then((module) => ({ default: module.AnalyticsPage })));
 
 function PageLoader() {
   return (
@@ -43,6 +47,10 @@ function AppRoutes() {
             <Route path="/quiz/:topicId" element={<QuizPage />} />
             <Route path="/cards" element={<FlashcardsPage />} />
             <Route path="/tutor" element={<TutorPage />} />
+            <Route path="/revision" element={<RevisionPage />} />
+            <Route path="/mistakes" element={<MistakesPage />} />
+            <Route path="/exam" element={<ExamPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

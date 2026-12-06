@@ -69,16 +69,48 @@ export function chunkText(text: string, size = 800, overlap = 120): string[] {
   return chunks.filter(Boolean);
 }
 
-/** Score a text against query tokens (simple TF with title boost). */
-function scoreText(queryTokens: string[], text: string, titleBoost = 0): number {
-  const lower = text.toLowerCase();
-  let score = titleBoost;
-  for (const tok of queryTokens) {
-    const count = lower.split(tok).length - 1;
-    if (count > 0) score += count * (tok.length > 5 ? 1.4 : 1);
-    // Exact phrase bonus
-  }
-  return score;
+interface LexicalIndex {
+  vocabulary: string[];
+  postings: Map<string, Map<number, number>>;
+}
+
+// allChunks is memoized by the study provider, so one index serves many questions.
+// WeakMap avoids stale indexes when new papers replace the chunk array.
+const INDEX_CACHE = new WeakMap<Chunk[], LexicalIndex>();
+
+function lexicalIndexFor(chunks: Chunk[]): LexicalIndex {
+  const cached = INDEX_CACHE.get(chunks);
+  if (cached) return cached;
+
+  const postings = new Map<string, Map<number, number>>();
+  chunks.forEach((chunk, chunkIndex) => {
+    const counts = new Map<string, number>();
+    tokenize(chunk.text).forEach((token) => counts.set(token, (counts.get(token) ?? 0) + 1));
+    counts.forEach((count, token) => {
+      const posting = postings.get(token) ?? new Map<number, number>();
+      posting.set(chunkIndex, count);
+      postings.set(token, posting);
+    });
+  });
+  const index = { vocabulary: [...postings.keys()], postings };
+  INDEX_CACHE.set(chunks, index);
+  return index;
+}
+
+/** Score with a cached inverted index rather than rescanning every paper per query. */
+function indexedScores(queryTokens: string[], chunks: Chunk[]): Map<number, number> {
+  const index = lexicalIndexFor(chunks);
+  const scores = new Map<number, number>();
+  queryTokens.forEach((queryToken) => {
+    const matchingTerms = index.vocabulary.filter((term) => term.includes(queryToken));
+    const weight = queryToken.length > 5 ? 1.4 : 1;
+    matchingTerms.forEach((term) => {
+      index.postings.get(term)?.forEach((count, chunkIndex) => {
+        scores.set(chunkIndex, (scores.get(chunkIndex) ?? 0) + count * weight);
+      });
+    });
+  });
+  return scores;
 }
 
 /** Built-in curriculum as retrievable chunks (always available, offline). */
@@ -107,12 +139,15 @@ export function retrieve(
 ): { chunk: Chunk; score: number }[] {
   const tokens = tokenize(question);
   if (!tokens.length) return [];
-  return docChunks
-    .map((chunk) => ({
-      chunk,
-      score: scoreText(tokens, chunk.text, chunk.sourceTitle.toLowerCase().includes(tokens[0]) ? 3 : 0),
-    }))
-    .filter((r) => r.score > 0)
+  const scores = indexedScores(tokens, docChunks);
+  const firstToken = tokens[0];
+  return [...scores.entries()]
+    .map(([chunkIndex, textScore]) => {
+      const chunk = docChunks[chunkIndex];
+      const titleBoost = chunk.sourceTitle.toLowerCase().includes(firstToken) ? 3 : 0;
+      return { chunk, score: textScore + titleBoost };
+    })
+    .filter((result) => result.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, k);
 }

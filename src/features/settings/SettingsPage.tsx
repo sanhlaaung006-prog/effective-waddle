@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useStudyData } from "../../state/StudyDataContext";
+import { useLearningData } from "../learning/LearningDataContext";
+import { useTheme } from "../../state/ThemeContext";
+import { exportCurriculumBundle } from "../../data/curriculum-registry";
 import {
   CUSTOM_PROVIDERS,
   connectionLabel,
@@ -19,10 +22,24 @@ const CONNECTION_OPTIONS: { id: ConnectionMode; title: string; description: stri
 
 export function SettingsPage() {
   const { settings, setSettings, clearStudyData } = useStudyData();
+  const { preferences, setPreferences, snapshot } = useLearningData();
+  const { theme, setTheme } = useTheme();
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState("");
   const free = freeProviderFor(settings);
   const customPreset = customPresetFor(settings);
+
+  function downloadJson(filename: string, value: unknown) {
+    const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
 
   function setConnection(connection: ConnectionMode) {
     setSettings((current) => ({ ...current, connection }));
@@ -211,30 +228,76 @@ export function SettingsPage() {
         </section>
 
         <section className="card settings-card">
-          <div className="appearance-row">
+          <div className="settings-card-head">
             <div>
               <p className="eyebrow">VISUAL SYSTEM</p>
-              <h2>Absolute dark</h2>
-              <p>Monochrome surfaces, codified details and high-contrast monochrome type.</p>
+              <h2>Monochrome by design</h2>
+              <p>Dark remains the default. Light mode keeps the same restrained identity.</p>
             </div>
-            <span className="api-pill on"><span className="status-dot" /> ACTIVE</span>
+            <div className="segmented" aria-label="Colour theme">
+              <button type="button" className={theme === "dark" ? "active" : ""} onClick={() => setTheme("dark")} aria-pressed={theme === "dark"}>
+                <Icon name="moon" size={13} /> Dark
+              </button>
+              <button type="button" className={theme === "light" ? "active" : ""} onClick={() => setTheme("light")} aria-pressed={theme === "light"}>
+                <Icon name="sun" size={13} /> Light
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="card settings-card">
+          <div className="settings-card-head">
+            <div>
+              <p className="eyebrow">LEARNING</p>
+              <h2>Daily goal</h2>
+              <p>Set a realistic XP target. Only real lesson and question activity earns XP.</p>
+            </div>
+            <select
+              className="select-full compact-select"
+              aria-label="Daily XP goal"
+              value={preferences.dailyGoalXp}
+              onChange={(event) => setPreferences({ dailyGoalXp: Number(event.target.value) })}
+            >
+              {[10, 20, 30, 50, 80].map((value) => <option key={value} value={value}>{value} XP</option>)}
+            </select>
+          </div>
+          <div className="settings-data-grid">
+            <span><strong>{snapshot.attempts.length}</strong> answers</span>
+            <span><strong>{Object.keys(snapshot.lessons).length}</strong> lessons</span>
+            <span><strong>{Object.keys(snapshot.mistakes).length}</strong> saved mistakes</span>
           </div>
         </section>
 
         <section className="card settings-card">
           <h2>Your data</h2>
           <p className="settings-description">Progress, notes, chat history and preferences stay in this browser.</p>
-          <button
-            className="btn btn-ghost danger"
-            type="button"
-            onClick={() => {
-              if (window.confirm("Delete all TutorTwin progress, chats, imported papers and settings on this device?")) {
-                clearStudyData();
-              }
-            }}
-          >
-            <Icon name="trash" size={15} /> Delete local data
-          </button>
+          <div className="settings-actions">
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => downloadJson("tutortwin-learning-record.json", snapshot)}
+            >
+              <Icon name="file" size={15} /> Export learning record
+            </button>
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => downloadJson("tutortwin-curriculum-v1.json", exportCurriculumBundle())}
+            >
+              <Icon name="file" size={15} /> Export curriculum package
+            </button>
+            <button
+              className="btn btn-ghost danger"
+              type="button"
+              onClick={() => {
+                if (window.confirm("Delete all TutorTwin progress, chats, imported papers and settings on this device?")) {
+                  clearStudyData();
+                }
+              }}
+            >
+              <Icon name="trash" size={15} /> Delete local data
+            </button>
+          </div>
 
           <details className="advanced-details developer-details">
             <summary>Build and mobile commands</summary>

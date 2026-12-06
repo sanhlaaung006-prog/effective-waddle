@@ -11,6 +11,15 @@ import {
   findTopic,
 } from "../../components/study/StudyCatalog";
 import { useStudyData } from "../../state/StudyDataContext";
+import {
+  objectivesForTopic,
+  questionsForTopic,
+  type AssessmentQuestion,
+  type QuestionResponse,
+} from "../../data/curriculum-registry";
+import { evaluateResponse, type EvaluationResult } from "../../lib/assessment/evaluator";
+import { EvaluationFeedback, QuestionRenderer } from "../../components/assessment/QuestionRenderer";
+import { useLearningData } from "../learning/LearningDataContext";
 
 export function LearnPage() {
   const { topicId, subjectId } = useParams();
@@ -76,10 +85,104 @@ function SubjectTopics({ subjectId }: { subjectId: string }) {
   );
 }
 
+const LESSON_STAGES = [
+  { id: "introduction", label: "Objectives" },
+  { id: "explanation", label: "Explanation" },
+  { id: "demonstration", label: "Example" },
+  { id: "guided-practice", label: "Guided" },
+  { id: "independent-practice", label: "Practice" },
+  { id: "application", label: "Application" },
+  { id: "assessment", label: "Check" },
+  { id: "summary", label: "Summary" },
+] as const;
+
+type StageId = typeof LESSON_STAGES[number]["id"];
+
+function initialResponse(question: AssessmentQuestion): QuestionResponse | null {
+  if (question.type === "matching") return { type: "matching", matches: question.prompts.map(() => -1) };
+  if (question.type === "ordering") return { type: "ordering", order: question.items.map((_, index) => index) };
+  return null;
+}
+
+function responseReady(response: QuestionResponse | null): boolean {
+  if (!response) return false;
+  if (response.type === "multiple-select") return response.indices.length > 0;
+  if (response.type === "numeric" || response.type === "short-text") return response.value.trim().length > 0;
+  if (response.type === "matching") return response.matches.every((match) => match >= 0);
+  return true;
+}
+
+function LessonPractice({
+  question,
+  allowHint,
+  onContinue,
+  label,
+}: {
+  question: AssessmentQuestion;
+  allowHint: boolean;
+  onContinue: () => void;
+  label?: string;
+}) {
+  const { recordAttempt } = useLearningData();
+  const [response, setResponse] = useState<QuestionResponse | null>(() => initialResponse(question));
+  const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
+  const [hintVisible, setHintVisible] = useState(false);
+  const [hintsUsed, setHintsUsed] = useState(0);
+  const [startedAt] = useState(Date.now());
+
+  function check() {
+    if (!responseReady(response)) return;
+    const result = evaluateResponse(question, response);
+    setEvaluation(result);
+    recordAttempt({
+      question,
+      response,
+      source: "lesson",
+      hintsUsed,
+      durationMs: Date.now() - startedAt,
+    });
+  }
+
+  return (
+    <div className="lesson-practice">
+      <p className="eyebrow">{label ?? (allowHint ? "GUIDED PRACTICE" : "INDEPENDENT PRACTICE")}</p>
+      <h2>{question.prompt}</h2>
+      <QuestionRenderer
+        question={question}
+        value={response}
+        onChange={(next) => { setResponse(next); setEvaluation(null); }}
+        disabled={Boolean(evaluation)}
+        evaluation={evaluation}
+      />
+      {!evaluation && (
+        <div className="quiz-support">
+          {allowHint && (
+            <button className="btn btn-ghost" type="button" onClick={() => { setHintVisible(true); setHintsUsed(1); }} disabled={hintVisible}>
+              {hintVisible ? "Hint shown" : "Need a hint?"}
+            </button>
+          )}
+          <button className="btn btn-primary" type="button" onClick={check} disabled={!responseReady(response)}>
+            Check answer
+          </button>
+        </div>
+      )}
+      {hintVisible && !evaluation && <div className="hint-box"><strong>Hint</strong> {question.hints[0]}</div>}
+      {evaluation && <EvaluationFeedback evaluation={evaluation} question={question} />}
+      {evaluation && (
+        <button className="btn btn-primary" type="button" onClick={onContinue}>
+          Continue <Icon name="arrow-right" size={16} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function LessonView({ topicId }: { topicId: string }) {
   const navigate = useNavigate();
   const { completed, toggleTopic } = useStudyData();
+  const { topicMasteryFor } = useLearningData();
   const entry = findTopic(topicId);
+  const [stageIndex, setStageIndex] = useState(0);
 
   if (!entry) {
     return (
@@ -97,6 +200,18 @@ function LessonView({ topicId }: { topicId: string }) {
   const topicIndex = subject.topics.findIndex((item) => item.id === topic.id);
   const nextTopic = subject.topics[topicIndex + 1];
   const isDone = Boolean(completed[topic.id]);
+  const objectives = objectivesForTopic(topic.id);
+  const questions = questionsForTopic(topic.id);
+  const stage = LESSON_STAGES[stageIndex];
+  const guidedQuestion = questions[0];
+  const independentQuestion = questions[1] ?? questions[0];
+  const applicationQuestion = questions[3] ?? questions[Math.min(2, questions.length - 1)];
+  const assessmentQuestion = questions[Math.min(2, questions.length - 1)];
+
+  function nextStage() {
+    setStageIndex((current) => Math.min(LESSON_STAGES.length - 1, current + 1));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   return (
     <section className="page lesson-page">
@@ -107,55 +222,142 @@ function LessonView({ topicId }: { topicId: string }) {
       <article className="lesson-card">
         <header className="lesson-header">
           <div>
-            <p className="eyebrow">TOPIC {topicIndex + 1} OF {subject.topics.length}</p>
+            <p className="eyebrow">TOPIC {topicIndex + 1} OF {subject.topics.length} · {subject.board}</p>
             <h1>{topic.title}</h1>
             <p className="lesson-summary">{topic.summary}</p>
           </div>
           <span className={`done-pill ${isDone ? "on" : ""}`}>
-            {isDone ? <><Icon name="check" size={13} /> Complete</> : "In progress"}
+            {isDone ? <><Icon name="check" size={13} /> Complete</> : `${topicMasteryFor(topic.id)}% mastery`}
           </span>
         </header>
 
-        <section className="lesson-section">
-          <h2>The key ideas</h2>
-          <ul className="keypoints">
-            {topic.keyPoints.map((point) => <li key={point}>{point}</li>)}
-          </ul>
-        </section>
+        <div className="lesson-stepper" aria-label="Lesson stages">
+          {LESSON_STAGES.map((item, index) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`${index === stageIndex ? "active" : ""} ${index < stageIndex ? "done" : ""}`}
+              onClick={() => setStageIndex(index)}
+              aria-current={index === stageIndex ? "step" : undefined}
+            >
+              <span>{index < stageIndex ? "✓" : index + 1}</span>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="progress-track lesson-progress">
+          <div className="progress-fill" style={{ width: `${((stageIndex + 1) / LESSON_STAGES.length) * 100}%` }} />
+        </div>
 
-        {topic.formulas.length > 0 && (
-          <section className="lesson-section">
-            <h2>Formulas to remember</h2>
-            <div className="formula-row">
-              {topic.formulas.map((formula) => <code key={formula} className="formula-chip">{formula}</code>)}
+        {stage.id === "introduction" && (
+          <section className="lesson-section lesson-stage">
+            <p className="eyebrow">LEARNING OBJECTIVES</p>
+            <h2>By the end, you should be able to:</h2>
+            <ul className="objective-list">
+              {objectives.map((objective) => (
+                <li key={objective.id}><Icon name="check" size={15} /> {objective.statement}</li>
+              ))}
+            </ul>
+            <div className="content-notice">
+              <Icon name="file" size={16} />
+              <span>Original TutorTwin lesson. Document-level syllabus verification is still pending.</span>
+            </div>
+            <button className="btn btn-primary" type="button" onClick={nextStage}>Start explanation <Icon name="arrow-right" size={15} /></button>
+          </section>
+        )}
+
+        {stage.id === "explanation" && (
+          <section className="lesson-section lesson-stage">
+            <h2>The key ideas</h2>
+            <ul className="keypoints">
+              {topic.keyPoints.map((point) => <li key={point}>{point}</li>)}
+            </ul>
+            {topic.formulas.length > 0 && (
+              <>
+                <h3>Formulas to remember</h3>
+                <div className="formula-row">
+                  {topic.formulas.map((formula) => <code key={formula} className="formula-chip">{formula}</code>)}
+                </div>
+              </>
+            )}
+            <button className="btn btn-primary" type="button" onClick={nextStage}>See a worked example <Icon name="arrow-right" size={15} /></button>
+          </section>
+        )}
+
+        {stage.id === "demonstration" && (
+          <section className="lesson-section lesson-stage">
+            <p className="eyebrow">DEMONSTRATION</p>
+            <h2>See it in action</h2>
+            <div className="example-box">
+              <p className="example-q">{topic.example.question}</p>
+              <ol>
+                {topic.example.working.map((step) => <li key={step}>{step}</li>)}
+              </ol>
+              <p className="example-a">Answer: <strong>{topic.example.answer}</strong></p>
+            </div>
+            <button className="btn btn-primary" type="button" onClick={nextStage}>Try it with support <Icon name="arrow-right" size={15} /></button>
+          </section>
+        )}
+
+        {stage.id === "guided-practice" && guidedQuestion && (
+          <LessonPractice key={`guided-${guidedQuestion.id}`} question={guidedQuestion} allowHint onContinue={nextStage} />
+        )}
+
+        {stage.id === "independent-practice" && independentQuestion && (
+          <LessonPractice key={`independent-${independentQuestion.id}`} question={independentQuestion} allowHint={false} onContinue={nextStage} />
+        )}
+
+        {stage.id === "application" && applicationQuestion && (
+          <LessonPractice
+            key={`application-${applicationQuestion.id}`}
+            question={applicationQuestion}
+            allowHint={false}
+            label="APPLICATION · TRANSFER THE IDEA"
+            onContinue={nextStage}
+          />
+        )}
+
+        {stage.id === "assessment" && assessmentQuestion && (
+          <LessonPractice key={`assessment-${assessmentQuestion.id}`} question={assessmentQuestion} allowHint={false} onContinue={nextStage} />
+        )}
+
+        {stage.id === "summary" && (
+          <section className="lesson-section lesson-stage">
+            <p className="eyebrow">SUMMARY</p>
+            <h2>{isDone ? "You’ve completed this lesson" : "You reached the summary"}</h2>
+            <ul className="keypoints">
+              {topic.keyPoints.slice(0, 3).map((point) => <li key={point}>{point}</li>)}
+            </ul>
+            <div className="summary-next-card">
+              <Icon name="clock" size={19} />
+              <div><strong>Make it stick</strong><p>Your answers have scheduled a retrieval review. It will appear in Revision when due.</p></div>
+              <button className="btn btn-secondary" type="button" onClick={() => navigate("/revision")}>View revision</button>
+            </div>
+            <div className="lesson-footer">
+              <button className="btn btn-primary" type="button" onClick={() => toggleTopic(topic.id)}>
+                {isDone ? <><Icon name="check" size={15} /> Completed</> : "Mark as complete"}
+              </button>
+              <button className="btn btn-secondary" type="button" onClick={() => navigate(`/quiz/${topic.id}`)}>
+                More practice <Icon name="arrow-right" size={15} />
+              </button>
+              <button
+                className="btn btn-ghost"
+                type="button"
+                onClick={() => navigate("/tutor", { state: { prompt: `Explain "${topic.title}" with a simple example` } })}
+              >
+                <Icon name="tutor" size={16} /> Explain it to me
+              </button>
             </div>
           </section>
         )}
 
-        <section className="lesson-section">
-          <h2>See it in action</h2>
-          <div className="example-box">
-            <p className="example-q">{topic.example.question}</p>
-            <ol>
-              {topic.example.working.map((step) => <li key={step}>{step}</li>)}
-            </ol>
-            <p className="example-a">Answer: <strong>{topic.example.answer}</strong></p>
-          </div>
-        </section>
-
-        <footer className="lesson-footer">
-          <button className="btn btn-primary" type="button" onClick={() => toggleTopic(topic.id)}>
-            {isDone ? <><Icon name="check" size={15} /> Completed</> : "Mark as complete"}
+        <footer className="lesson-stage-footer">
+          <button className="btn btn-ghost" type="button" disabled={stageIndex === 0} onClick={() => setStageIndex((current) => Math.max(0, current - 1))}>
+            <Icon name="arrow-left" size={15} /> Back
           </button>
-          <button className="btn btn-secondary" type="button" onClick={() => navigate(`/quiz/${topic.id}`)}>
-            Practice this topic <Icon name="arrow-right" size={15} />
-          </button>
-          <button
-            className="btn btn-ghost"
-            type="button"
-            onClick={() => navigate("/tutor", { state: { prompt: `Explain "${topic.title}" with a simple example` } })}
-          >
-            <Icon name="tutor" size={16} /> Explain it to me
+          <span>Stage {stageIndex + 1} of {LESSON_STAGES.length}</span>
+          <button className="btn btn-ghost" type="button" disabled={stageIndex === LESSON_STAGES.length - 1} onClick={nextStage}>
+            Skip ahead <Icon name="arrow-right" size={15} />
           </button>
         </footer>
       </article>

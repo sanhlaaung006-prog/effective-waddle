@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/ui/Icon";
 import { useStudyData } from "../../state/StudyDataContext";
+import { useTheme } from "../../state/ThemeContext";
 import { sessionPreview, type ChatSession } from "./chat-history";
 import { useTutorSession } from "./TutorSessionContext";
 
@@ -34,6 +35,7 @@ function historyTime(timestamp: number): string {
 
 export function TutorPage() {
   const { settings, online } = useStudyData();
+  const { theme, toggleTheme } = useTheme();
   const {
     sessions,
     activeSessionId,
@@ -146,6 +148,15 @@ export function TutorPage() {
         </div>
 
         <div className="chat-topbar-actions">
+          <button
+            className="chat-square-button"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+          >
+            <Icon name={theme === "dark" ? "sun" : "moon"} size={14} />
+          </button>
           <span className={`chat-connection ${online ? "online" : ""}`}>
             <span className="status-dot" />
             {modeLabel}{settings.deepMode ? " / DEEP" : ""}

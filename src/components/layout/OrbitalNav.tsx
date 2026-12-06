@@ -31,7 +31,7 @@ export function OrbitalNav() {
   const [open, setOpen] = useState(false);
   const [sweep, setSweep] = useState<number | null>(null);
   const [pull, setPull] = useState({ x: 0, y: 0 });
-  const [radius, setRadius] = useState(140);
+  const [radius, setRadius] = useState(170);
   const orbRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const pressRef = useRef<PressState | null>(null);
@@ -67,7 +67,7 @@ export function OrbitalNav() {
   }, [location.pathname]);
 
   useEffect(() => {
-    const updateRadius = () => setRadius(window.innerWidth <= 580 ? 108 : 140);
+    const updateRadius = () => setRadius(window.innerWidth <= 580 ? 128 : window.innerWidth <= 980 ? 150 : 170);
     updateRadius();
     window.addEventListener("resize", updateRadius);
     return () => {

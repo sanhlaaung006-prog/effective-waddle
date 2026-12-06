@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { renderToString } from "react-dom/server";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { HomePage } from "../features/home/HomePage";
+import { LearnPage } from "../features/learn/LearnPage";
+import { QuizPage } from "../features/quiz/QuizPage";
+import { RevisionPage } from "../features/revision/RevisionPage";
+import { MistakesPage } from "../features/mistakes/MistakesPage";
+import { ExamPage } from "../features/exam/ExamPage";
+import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
+import { SettingsPage } from "../features/settings/SettingsPage";
+import { LearningDataProvider } from "../features/learning/LearningDataContext";
+import { StudyDataProvider } from "../state/StudyDataContext";
+import { ToastProvider } from "../state/ToastContext";
+import { ThemeProvider } from "../state/ThemeContext";
+
+function renderRoute(path: string, route: string, element: React.ReactNode): string {
+  return renderToString(
+    <MemoryRouter initialEntries={[path]}>
+      <ThemeProvider>
+        <ToastProvider>
+          <LearningDataProvider>
+            <StudyDataProvider>
+              <Routes>
+                <Route path={route} element={element} />
+              </Routes>
+            </StudyDataProvider>
+          </LearningDataProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </MemoryRouter>
+  );
+}
+
+describe("page rendering smoke tests", () => {
+  it("renders the adaptive home and subject catalogue", () => {
+    const html = renderRoute("/", "/", <HomePage />);
+    expect(html).toContain("Your mastery");
+    expect(html).toContain("Computer Science");
+  });
+
+  it("renders a structured lesson and question runner", () => {
+    const lesson = renderRoute("/learn/g-fractions", "/learn/:topicId", <LearnPage />);
+    expect(lesson).toContain("LEARNING OBJECTIVES");
+    expect(lesson).toContain("Application");
+    const quiz = renderRoute("/quiz/g-fractions", "/quiz/:topicId", <QuizPage />);
+    expect(quiz).toContain("quiz-question");
+  });
+
+  it("renders revision, mistakes, exam, analytics and settings", () => {
+    expect(renderRoute("/revision", "/revision", <RevisionPage />)).toContain("Revision that arrives");
+    expect(renderRoute("/mistakes", "/mistakes", <MistakesPage />)).toContain("Mistake notebook");
+    expect(renderRoute("/exam", "/exam", <ExamPage />)).toContain("Practice under real constraints");
+    expect(renderRoute("/analytics", "/analytics", <AnalyticsPage />)).toContain("Progress you can actually explain");
+    const settings = renderRoute("/settings", "/settings", <SettingsPage />);
+    expect(settings).toContain("Monochrome by design");
+    expect(settings).toContain("Daily goal");
+  });
+});

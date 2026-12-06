@@ -1257,7 +1257,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   .orb-button, .orb-surface { width: 60px; height: 60px; }
   .orb-button { width: 60px; height: 60px; }
   .orb-surface { inset: 3px; }
-  .orb-destination { width: 51px; height: 51px; }
+  .orb-destination { width: 47px; height: 47px; }
   .orb-destination span { font-size: 7.5px; }
   .orb-caption { bottom: 70px; }
   .orb-hint { bottom: calc(50% + var(--orbit-radius) + 31px); }

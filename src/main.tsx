@@ -3,20 +3,30 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./app/App";
 import { StudyDataProvider } from "./state/StudyDataContext";
+import { LearningDataProvider } from "./features/learning/LearningDataContext";
 import { ToastProvider } from "./state/ToastContext";
+import { ThemeProvider } from "./state/ThemeContext";
 import { TutorSessionProvider } from "./features/tutor/TutorSessionContext";
 import "./styles.css";
+import "./learning.css";
+import { registerServiceWorker } from "./lib/pwa";
+
+registerServiceWorker();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
-      <ToastProvider>
-        <StudyDataProvider>
-          <TutorSessionProvider>
-            <App />
-          </TutorSessionProvider>
-        </StudyDataProvider>
-      </ToastProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          <LearningDataProvider>
+            <StudyDataProvider>
+              <TutorSessionProvider>
+                <App />
+              </TutorSessionProvider>
+            </StudyDataProvider>
+          </LearningDataProvider>
+        </ToastProvider>
+      </ThemeProvider>
     </BrowserRouter>
   </StrictMode>
 );

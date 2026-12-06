@@ -4,6 +4,7 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 import { chunkText, curriculumChunks, type Chunk, type ImportedDoc } from "../lib/rag";
 import { DEFAULT_SETTINGS, isTutorOnline, connectionLabel, normalizeSettings, type AiSettings } from "../features/settings/ai-settings";
 import { useToast } from "./ToastContext";
+import { useLearningData } from "../features/learning/LearningDataContext";
 
 export type { ImportedDoc };
 
@@ -55,6 +56,7 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
   const [docs, setDocs] = useLocalStorage<ImportedDoc[]>("tt_docs_v1", []);
   const [storedSettings, setStoredSettings] = useLocalStorage<AiSettings>("tt_settings_v3", initialSettings());
   const { notify } = useToast();
+  const { recordLessonCompleted, recordLessonIncomplete, clearLearningData } = useLearningData();
   const settings = useMemo(() => normalizeSettings(storedSettings), [storedSettings]);
   const setSettings: Dispatch<SetStateAction<AiSettings>> = (action) => {
     setStoredSettings((current) => {
@@ -81,6 +83,8 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
 
   function toggleTopic(topicId: string) {
     const willBeComplete = !completed[topicId];
+    if (willBeComplete) recordLessonCompleted(topicId);
+    else recordLessonIncomplete(topicId);
     setCompleted((current) => ({ ...current, [topicId]: !current[topicId] }));
     notify(willBeComplete ? "Topic complete. Keep the momentum going." : "Topic moved back to in progress.", willBeComplete ? "success" : "info");
   }
@@ -121,9 +125,22 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
   }
 
   function clearStudyData() {
-    const keys = ["tt_completed_v1", "tt_quizbest_v1", "tt_cards_v1", "tt_docs_v1", "tt_settings_v1", "tt_settings_v2", "tt_settings_v3", "tt_chat_history_v1", "tt_theme_v1"];
-    keys.forEach((key) => localStorage.removeItem(key));
-    window.location.reload();
+    const keys = [
+      "tt_completed_v1",
+      "tt_quizbest_v1",
+      "tt_cards_v1",
+      "tt_docs_v1",
+      "tt_settings_v1",
+      "tt_settings_v2",
+      "tt_settings_v3",
+      "tt_chat_history_v1",
+      "tt_theme_v1",
+      "tt_learning_preferences_v1",
+    ];
+    void clearLearningData().finally(() => {
+      keys.forEach((key) => localStorage.removeItem(key));
+      window.location.reload();
+    });
   }
 
   const value: StudyDataContextValue = {

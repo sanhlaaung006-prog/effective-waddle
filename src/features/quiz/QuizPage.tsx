@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { SUBJECTS, type ExamBoard } from "../../data/curriculum";
 import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
@@ -12,6 +12,14 @@ import {
   findTopic,
 } from "../../components/study/StudyCatalog";
 import { useStudyData } from "../../state/StudyDataContext";
+import { useLearningData } from "../learning/LearningDataContext";
+import {
+  questionsForTopic,
+  type AssessmentQuestion,
+  type QuestionResponse,
+} from "../../data/curriculum-registry";
+import { evaluateResponse, formatMarks, type EvaluationResult } from "../../lib/assessment/evaluator";
+import { EvaluationFeedback, QuestionRenderer } from "../../components/assessment/QuestionRenderer";
 
 export function QuizPage() {
   const { topicId, subjectId } = useParams();
@@ -68,49 +76,93 @@ function QuizSubject({ subjectId }: { subjectId: string }) {
   );
 }
 
+function initialResponse(question: AssessmentQuestion): QuestionResponse | null {
+  if (question.type === "matching") return { type: "matching", matches: question.prompts.map(() => -1) };
+  if (question.type === "ordering") return { type: "ordering", order: question.items.map((_, index) => index) };
+  return null;
+}
+
+function responseReady(response: QuestionResponse | null): boolean {
+  if (!response) return false;
+  if (response.type === "multiple-select") return response.indices.length > 0;
+  if (response.type === "numeric" || response.type === "short-text") return response.value.trim().length > 0;
+  if (response.type === "matching") return response.matches.every((match) => match >= 0);
+  return true;
+}
+
 function QuizRunner({ topicId }: { topicId: string }) {
   const navigate = useNavigate();
   const { quizBest, recordQuiz } = useStudyData();
+  const { recordAttempt } = useLearningData();
+  const [searchParams] = useSearchParams();
+  const revisionMode = searchParams.get("mode") === "revision";
+  const questionStartedAt = useRef(Date.now());
   const entry = findTopic(topicId);
   const quizEntry = entry ?? { subject: SUBJECTS[0], topic: SUBJECTS[0].topics[0] };
+  const questions = questionsForTopic(quizEntry.topic.id);
   const [index, setIndex] = useState(0);
-  const [chosen, setChosen] = useState<number | null>(null);
+  const [response, setResponse] = useState<QuestionResponse | null>(null);
+  const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
   const [score, setScore] = useState(0);
+  const [maxScore, setMaxScore] = useState(0);
   const [done, setDone] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [hintVisible, setHintVisible] = useState(false);
+  const [hintsUsed, setHintsUsed] = useState(0);
 
-  const question = quizEntry.topic.quiz[index];
-  const total = quizEntry.topic.quiz.length;
+  const question = questions[index];
+  const total = questions.length;
+
+  function prepareQuestion(nextQuestion: AssessmentQuestion | undefined) {
+    setResponse(nextQuestion ? initialResponse(nextQuestion) : null);
+    setEvaluation(null);
+    setHintVisible(false);
+    setHintsUsed(0);
+    questionStartedAt.current = Date.now();
+  }
 
   useEffect(() => {
     setIndex(0);
-    setChosen(null);
     setScore(0);
+    setMaxScore(0);
     setDone(false);
+    prepareQuestion(questions[0]);
+    // The bank is static; changing topic reinitialises the runner.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quizEntry.topic.id]);
 
   function reset() {
     setIndex(0);
-    setChosen(null);
     setScore(0);
+    setMaxScore(0);
     setDone(false);
+    prepareQuestion(questions[0]);
   }
 
-  function answer(optionIndex: number) {
-    if (chosen !== null || !question) return;
-    setChosen(optionIndex);
-    if (optionIndex === question.answer) setScore((current) => current + 1);
+  function checkAnswer() {
+    if (!question || evaluation || !responseReady(response)) return;
+    const result = evaluateResponse(question, response);
+    setEvaluation(result);
+    setScore((current) => current + result.score);
+    setMaxScore((current) => current + result.maxScore);
+    recordAttempt({
+      question,
+      response,
+      source: revisionMode ? "revision" : "quiz",
+      hintsUsed,
+      durationMs: Date.now() - questionStartedAt.current,
+    });
   }
 
   function next() {
-    if (!question) return;
     if (index + 1 >= total) {
-      recordQuiz(quizEntry.topic.id, Math.round((score / total) * 100));
+      recordQuiz(quizEntry.topic.id, maxScore ? Math.round((score / maxScore) * 100) : 0);
       setDone(true);
       return;
     }
-    setIndex((current) => current + 1);
-    setChosen(null);
+    const nextIndex = index + 1;
+    setIndex(nextIndex);
+    prepareQuestion(questions[nextIndex]);
   }
 
   return (
@@ -127,43 +179,40 @@ function QuizRunner({ topicId }: { topicId: string }) {
         <div className="card quiz-card">
           <div className="quiz-meta">
             <span>Question {index + 1} of {total}</span>
-            <span>{score} correct so far</span>
+            <span>{revisionMode ? "Revision · spaced retrieval" : `${formatMarks(score)} mark${score === 1 ? "" : "s"} so far`}</span>
           </div>
           <div className="progress-track">
             <div
               className="progress-fill"
-              style={{ width: `${((index + (chosen !== null ? 1 : 0)) / total) * 100}%` }}
+              style={{ width: `${((index + (evaluation ? 1 : 0)) / total) * 100}%` }}
             />
           </div>
-          <h1 className="quiz-question">{question.q}</h1>
-          <div className="options">
-            {question.options.map((option, optionIndex) => {
-              let className = "option";
-              if (chosen !== null) {
-                if (optionIndex === question.answer) className += " correct";
-                else if (optionIndex === chosen) className += " wrong";
-              }
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  className={className}
-                  onClick={() => answer(optionIndex)}
-                  disabled={chosen !== null}
-                >
-                  <span className="opt-letter">{"ABCD"[optionIndex]}</span>
-                  {option}
-                </button>
-              );
-            })}
-          </div>
-          {chosen !== null && (
-            <div className={`feedback ${chosen === question.answer ? "good" : "bad"}`}>
-              <strong>{chosen === question.answer ? "That’s right." : "Not quite."}</strong>{" "}
-              {question.explanation}
+          <h1 className="quiz-question">{question.prompt}</h1>
+          <QuestionRenderer
+            question={question}
+            value={response}
+            onChange={(next) => { setResponse(next); setEvaluation(null); }}
+            disabled={Boolean(evaluation)}
+            evaluation={evaluation}
+          />
+          {!evaluation && (
+            <div className="quiz-support">
+              <button
+                className="btn btn-ghost"
+                type="button"
+                onClick={() => { setHintVisible(true); setHintsUsed(1); }}
+                disabled={hintVisible}
+              >
+                {hintVisible ? "Hint shown" : "Show a hint"}
+              </button>
+              <button className="btn btn-primary" type="button" onClick={checkAnswer} disabled={!responseReady(response)}>
+                Check answer
+              </button>
             </div>
           )}
-          {chosen !== null && (
+          {hintVisible && !evaluation && <div className="hint-box"><strong>Hint</strong> {question.hints[0]}</div>}
+          {evaluation && <EvaluationFeedback evaluation={evaluation} question={question} />}
+          {evaluation && (
             <button className="btn btn-primary quiz-next" type="button" onClick={next}>
               {index + 1 >= total ? "See my result" : "Next question"}
               <Icon name="arrow-right" size={16} />
@@ -173,12 +222,14 @@ function QuizRunner({ topicId }: { topicId: string }) {
       ) : (
         <div className="card quiz-result">
           <div className="result-score">
-            <strong>{Math.round((score / total) * 100)}%</strong>
+            <strong>{maxScore ? Math.round((score / maxScore) * 100) : 0}%</strong>
             <span>your score</span>
           </div>
-          <p className="eyebrow">NICE WORK</p>
-          <h1>{score} out of {total} correct</h1>
-          <p className="page-description">Best for this topic: {quizBest[quizEntry.topic.id] ?? 0}%</p>
+          <p className="eyebrow">{revisionMode ? "REVISION SAVED" : "NICE WORK"}</p>
+          <h1>{formatMarks(score)} out of {formatMarks(maxScore)} marks</h1>
+          <p className="page-description">
+            {revisionMode ? "Your next review has been rescheduled from this retrieval." : `Best for this topic: ${quizBest[quizEntry.topic.id] ?? 0}%`}
+          </p>
           <div className="lesson-actions center">
             <button className="btn btn-primary" type="button" onClick={reset}>
               <Icon name="shuffle" size={15} /> Try again
@@ -186,10 +237,15 @@ function QuizRunner({ topicId }: { topicId: string }) {
             <button
               className="btn btn-secondary"
               type="button"
-              onClick={() => navigate("/tutor", { state: { prompt: `I scored ${score}/${total} on ${quizEntry.topic.title}. Explain it again with a different example.` } })}
+              onClick={() => navigate("/tutor", { state: { prompt: `I scored ${formatMarks(score)}/${formatMarks(maxScore)} on ${quizEntry.topic.title}. Explain it again with a different example.` } })}
             >
               <Icon name="tutor" size={16} /> Review with tutor
             </button>
+            {revisionMode && (
+              <button className="btn btn-ghost" type="button" onClick={() => navigate("/revision")}>
+                Back to revision center
+              </button>
+            )}
           </div>
         </div>
       )}

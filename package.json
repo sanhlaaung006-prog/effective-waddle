@@ -1,8 +1,8 @@
 {
   "name": "tutortwin",
   "private": true,
-  "version": "0.2.0",
-  "description": "TutorTwin — an absolute-dark GED and IGCSE study space with focused practice and a keyless two-layer AI tutor.",
+  "version": "0.3.0",
+  "description": "TutorTwin — adaptive, local-first GED and Cambridge IGCSE learning with deterministic assessment, spaced revision and a two-layer AI tutor.",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",

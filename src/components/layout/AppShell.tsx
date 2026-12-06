@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useStudyData } from "../../state/StudyDataContext";
+import { useTheme } from "../../state/ThemeContext";
 import { Icon } from "../ui/Icon";
 import { CommandMenu } from "./CommandMenu";
 import { OrbitalNav } from "./OrbitalNav";
@@ -8,6 +9,7 @@ import { activeNavItem } from "./navigation";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { online, connectionName } = useStudyData();
+  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const active = activeNavItem(location.pathname);
@@ -50,6 +52,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
 
             <div className="topbar-actions">
+              <button
+                className="theme-button"
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+                title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              >
+                <Icon name={theme === "dark" ? "sun" : "moon"} size={14} />
+                <span>{theme === "dark" ? "Light" : "Dark"}</span>
+              </button>
               <button
                 className="ai-launch"
                 type="button"

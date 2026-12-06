@@ -5,6 +5,7 @@ import { Icon, SubjectIcon } from "../ui/Icon";
 
 const TAGLINES: Record<string, string> = {
   "igcse-maths": "Numbers, algebra and geometry",
+  "igcse-cs": "Algorithms, programming and systems",
   "igcse-physics": "Motion, energy and electricity",
   "igcse-chemistry": "Atoms, bonding and reactions",
   "ged-maths": "Everyday maths and word problems",

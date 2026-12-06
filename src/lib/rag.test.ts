@@ -26,3 +26,17 @@ describe("rag", () => {
     expect(needsReasoning("What is the capital of France?")).toBe(false);
   });
 });
+
+describe("retrieval indexing", () => {
+  it("retrieves from a large paper set without rescanning text per query", () => {
+    const chunks: Parameters<typeof retrieve>[1] = Array.from({ length: 1_500 }, (_, index) => ({
+      id: `paper-${index}`,
+      sourceTitle: `Practice paper ${index + 1}`,
+      text: `Question ${index + 1} about ${index === 1_234 ? "simultaneous equations and elimination" : "general arithmetic"}.`,
+    }));
+    const first = retrieve("How do I solve simultaneous equations?", chunks, 3);
+    expect(first[0].chunk.id).toBe("paper-1234");
+    const second = retrieve("simultaneous equations", chunks, 3);
+    expect(second[0].chunk.id).toBe("paper-1234");
+  });
+});
