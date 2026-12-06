@@ -1,39 +1,115 @@
-# NovaDash — Personal Command Center
+# 🎓 TutorTwin — GED & IGCSE Study Agent
 
-A hand-built, fully interactive dashboard written in **vanilla HTML, CSS and JavaScript** — no frameworks, no build step, no dependencies.
-
-Built as a live demo of web development skills: real state management, DOM rendering, persistence, timers, charts and theming.
+A studying web app with a **two-layer AI tutor**, curriculum lessons, quizzes and flashcards —
+built mobile-first so it wraps into an **Android APK** with Capacitor. Stack: React + TypeScript
++ Vite, no backend required for the MVP (everything runs on-device).
 
 ## Run it
 
 ```bash
-# any static server works, e.g.:
-python3 -m http.server 8000
-# then open http://localhost:8000
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build -> dist/
 ```
 
-Or simply open `index.html` in a browser.
+## What's inside
 
-## Features
-
-| Area | What's implemented |
+| Screen | What it does |
 | --- | --- |
-| **Tasks** | Add / complete / delete, priority badges, All–Active–Done filters, clear-completed, completion ring + progress bar |
-| **Focus timer** | Pomodoro 25/5/15 modes, SVG progress ring, timestamp-based timing (accurate even in a throttled tab), Web Audio finish beep, session + minute tracking |
-| **Expenses** | Add/delete expenses in MMK, live totals, per-category bar chart (pure CSS), colour-coded categories |
-| **Habits** | Daily checklist that resets each day (keyed by date) |
-| **Notes** | Autosave (debounced) with word count |
-| **Theming** | Dark/light mode via CSS custom properties, persisted, respects `prefers-color-scheme` |
-| **Clock** | Live Mandalay time (`Asia/Yangon`) via the Intl API, time-aware greeting, rotating daily quote |
-| **Persistence** | Everything survives a refresh via `localStorage`, with safe JSON parsing and XSS-safe rendering (`textContent` escaping) |
-| **Responsive** | Grid collapses gracefully on tablet/phone |
+| **Home** | Progress stats, subject cards (IGCSE / GED toggle), continue-learning |
+| **Learn** | 6 subjects · 25 topics with key points, must-know formulas, worked examples |
+| **Quiz** | Topic quizzes (75 questions) with instant feedback + explanations, best-score tracking |
+| **Cards** | Flashcards auto-generated from key points & formulas, shuffle, mark-known |
+| **AI Tutor** | Two-layer agent chat (see below) with visible routing steps & sources |
+| **Library** | Import past papers/notes (.txt/.md or paste) → chunked, indexed, retrievable (RAG) |
+| **Settings** | AI provider setup, API key, model names, Deep Mode, connection test |
 
-## Code structure
+Progress, imported papers and settings persist on-device via `localStorage`.
 
-- `index.html` — semantic markup, sections for each panel
-- `style.css` — CSS variables for theming, glassy cards, SVG ring styles, responsive breakpoints
-- `app.js` — organized in sections: storage helpers → theme → clock → tasks → timer → expenses → habits/notes
+## The two-layer AI tutor
 
-## Skills demonstrated
+```
+Student asks a question
+        │
+        ▼
+┌─────────────────────────────────────────────┐
+│  Retrieval (on-device RAG)                  │
+│  curriculum + imported papers → top chunks  │
+└─────────────────────────────────────────────┘
+        │
+        ▼
+┌─────────────────────────────────────────────┐
+│  LAYER 1 · Fast model (cheap/small)         │
+│  • answers everyday recall/homework checks  │
+│  • flags hard problems with ROUTE:REASONING │
+└─────────────────────────────────────────────┘
+        │  only if flagged / looks multi-step / Deep Mode on
+        ▼
+┌─────────────────────────────────────────────┐
+│  LAYER 2 · Reasoning model                  │
+│  • verifies the draft, teaches step-by-step │
+│  • explains WHY each step works             │
+└─────────────────────────────────────────────┘
+```
 
-HTML semantics · CSS custom properties · Flexbox/Grid · JavaScript DOM rendering · Event delegation · `localStorage` state · SVG stroke animations · Web Audio API · Intl date/number formatting · accessibility basics (labels, aria) · responsive design
+Provider-agnostic: anything speaking the OpenAI `/chat/completions` API works —
+OpenAI, DeepSeek, OpenRouter, Gemini (OpenAI-compatible endpoint), or a local Ollama.
+Configure in **Settings** (base URL, key, both model names). With no key, the tutor falls
+back to a built-in offline knowledge base over the curriculum — fully functional with zero setup.
+
+> ⚠️ **Prototype security note:** browser-direct calls are fine for personal use. A shipped
+> APK must never embed a personal API key — Phase 2 adds a small backend proxy that holds
+> keys server-side, enforces per-user limits, and avoids browser CORS problems.
+
+## "Train a model on thousands of papers" — the honest version
+
+Fine-tuning a language model on past papers is slow, expensive, quickly outdated, and past
+papers are copyrighted exam material. The industry-standard approach (used by real AI tutors)
+is **RAG — Retrieval-Augmented Generation**:
+
+1. Papers are **chunked** (~800 chars with overlap) and indexed — done instantly on-device here.
+2. At question time, the most relevant chunks are retrieved and handed to the AI as context.
+3. The tutor answers *from your papers* and can show its sources.
+
+Same teaching effect, updates in seconds, works offline. If usage later justifies it,
+**Phase 4** fine-tunes a small model on Q&A *distilled* from the reasoning model over your
+own materials (your generated content, not copied papers) for cheap offline answers.
+
+## Android APK (Capacitor)
+
+Already configured (`capacitor.config.ts`, app id `com.tutortwin.study`). The sandbox has no
+Android SDK, so generate the native project on your machine:
+
+```bash
+npm install
+npm run cap:add-android   # once — creates android/
+npm run cap:sync          # build web app + sync into Android project
+npm run cap:open          # Android Studio → Build → Build APK(s)
+```
+
+## Roadmap
+
+- **Phase 1 (this):** Web MVP — curriculum, quizzes, flashcards, RAG library, two-layer tutor, Capacitor-ready.
+- **Phase 2:** Backend — accounts, embeddings + vector search (real semantic retrieval),
+  key-safe provider proxy, usage limits, sync across devices.
+- **Phase 3:** Ship the APK (internal testing → Play Store), push notifications for study reminders.
+- **Phase 4 (optional):** Fine-tune a small offline model distilled from the reasoning layer;
+  expand subject coverage (IGCSE English, Biology, Computer Science; more GED practice sets).
+
+## Project structure
+
+```
+index.html                  Vite entry
+capacitor.config.ts         APK wrapping config
+src/
+  main.tsx                  React root
+  App.tsx                   All screens (home/learn/quiz/cards/tutor/library/settings)
+  styles.css                Mobile-first design system (sidebar desktop, tab bar mobile)
+  data/curriculum.ts        Original GED & IGCSE-aligned content: 6 subjects, 25 topics, 75 quiz questions
+  lib/rag.ts                Chunking, keyword retrieval, offline tutor
+  lib/ai.ts                 Two-layer agent (fast → reasoning routing), provider presets
+  lib/store.ts              localStorage-backed state hook
+```
+
+Curriculum content in `data/curriculum.ts` is original study material written for TutorTwin
+and aligned to Cambridge IGCSE (0580/0625/0620) and GED syllabi — it is not copied exam content.
