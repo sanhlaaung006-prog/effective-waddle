@@ -101,9 +101,10 @@ Key design choices:
 
 ## Theme
 
-Dark is the default. The boot script applies the saved theme before React renders to avoid a flash;
-the theme control in the top bar and Settings switches to light mode and persists the choice
-locally.
+Deep dark is the default, with low-glare edge highlights that keep surfaces distinct without harsh
+outlines. Higher-contrast system preferences receive stronger borders automatically. The boot script
+applies the saved theme before React renders to avoid a flash; the theme control in the top bar and
+Settings switches to light mode and persists the choice locally.
 
 ## Data and retrieval
 
