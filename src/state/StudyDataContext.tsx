@@ -1,0 +1,134 @@
+import { createContext, useContext, useMemo, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { ALL_TOPICS } from "../data/curriculum";
+import { useLocalStorage } from "../hooks/useLocalStorage";
+import { chunkText, curriculumChunks, type Chunk, type ImportedDoc } from "../lib/rag";
+import { DEFAULT_SETTINGS, isTutorOnline, connectionLabel, type AiSettings } from "../features/settings/ai-settings";
+
+export type { ImportedDoc };
+
+interface StudyDataContextValue {
+  completed: Record<string, boolean>;
+  quizBest: Record<string, number>;
+  knownCards: Record<string, boolean>;
+  docs: ImportedDoc[];
+  settings: AiSettings;
+  allChunks: Chunk[];
+  totalTopics: number;
+  doneTopics: number;
+  knownCount: number;
+  chunkCount: number;
+  online: boolean;
+  connectionName: string;
+  setCompleted: Dispatch<SetStateAction<Record<string, boolean>>>;
+  setQuizBest: Dispatch<SetStateAction<Record<string, number>>>;
+  setKnownCards: Dispatch<SetStateAction<Record<string, boolean>>>;
+  setDocs: Dispatch<SetStateAction<ImportedDoc[]>>;
+  setSettings: Dispatch<SetStateAction<AiSettings>>;
+  toggleTopic: (topicId: string) => void;
+  recordQuiz: (topicId: string, percent: number) => void;
+  toggleKnownCard: (cardId: string) => void;
+  addDocument: (title: string, text: string) => ImportedDoc | null;
+  removeDocument: (id: string) => void;
+  clearStudyData: () => void;
+}
+
+const StudyDataContext = createContext<StudyDataContextValue | null>(null);
+
+export function StudyDataProvider({ children }: { children: ReactNode }) {
+  const [completed, setCompleted] = useLocalStorage<Record<string, boolean>>("tt_completed_v1", {});
+  const [quizBest, setQuizBest] = useLocalStorage<Record<string, number>>("tt_quizbest_v1", {});
+  const [knownCards, setKnownCards] = useLocalStorage<Record<string, boolean>>("tt_cards_v1", {});
+  const [docs, setDocs] = useLocalStorage<ImportedDoc[]>("tt_docs_v1", []);
+  // v2 intentionally replaces the old key-first settings shape with keyless-first defaults.
+  const [settings, setSettings] = useLocalStorage<AiSettings>("tt_settings_v2", DEFAULT_SETTINGS);
+
+  const allChunks = useMemo<Chunk[]>(() => {
+    const fromDocs = docs.flatMap((doc) =>
+      doc.chunks.map((text, index) => ({
+        id: `${doc.id}-${index}`,
+        sourceTitle: doc.title,
+        text,
+      }))
+    );
+    return [...curriculumChunks(), ...fromDocs];
+  }, [docs]);
+
+  const totalTopics = ALL_TOPICS.length;
+  const doneTopics = ALL_TOPICS.filter(({ topic }) => completed[topic.id]).length;
+  const knownCount = Object.values(knownCards).filter(Boolean).length;
+  const chunkCount = docs.reduce((sum, doc) => sum + doc.chunks.length, 0);
+
+  function toggleTopic(topicId: string) {
+    setCompleted((current) => ({ ...current, [topicId]: !current[topicId] }));
+  }
+
+  function recordQuiz(topicId: string, percent: number) {
+    setQuizBest((current) => ({ ...current, [topicId]: Math.max(current[topicId] ?? 0, percent) }));
+  }
+
+  function toggleKnownCard(cardId: string) {
+    setKnownCards((current) => ({ ...current, [cardId]: !current[cardId] }));
+  }
+
+  function addDocument(title: string, text: string): ImportedDoc | null {
+    const clean = text.trim();
+    if (!clean) return null;
+    // Keep chunking in one place so future imports (PDF/OCR/cloud) use the same pipeline.
+    const chunks = chunkText(clean);
+    const doc: ImportedDoc = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      title: title.trim() || "Untitled paper",
+      text: clean,
+      chunks,
+      addedAt: Date.now(),
+      chars: clean.length,
+    };
+    setDocs((current) => [...current, doc]);
+    return doc;
+  }
+
+  function removeDocument(id: string) {
+    setDocs((current) => current.filter((doc) => doc.id !== id));
+  }
+
+  function clearStudyData() {
+    const keys = ["tt_completed_v1", "tt_quizbest_v1", "tt_cards_v1", "tt_docs_v1", "tt_settings_v1", "tt_settings_v2"];
+    keys.forEach((key) => localStorage.removeItem(key));
+    window.location.reload();
+  }
+
+  const value: StudyDataContextValue = {
+    completed,
+    quizBest,
+    knownCards,
+    docs,
+    settings,
+    allChunks,
+    totalTopics,
+    doneTopics,
+    knownCount,
+    chunkCount,
+    online: isTutorOnline(settings),
+    connectionName: connectionLabel(settings),
+    setCompleted,
+    setQuizBest,
+    setKnownCards,
+    setDocs,
+    setSettings,
+    toggleTopic,
+    recordQuiz,
+    toggleKnownCard,
+    addDocument,
+    removeDocument,
+    clearStudyData,
+  };
+
+  return <StudyDataContext.Provider value={value}>{children}</StudyDataContext.Provider>;
+}
+
+
+export function useStudyData(): StudyDataContextValue {
+  const context = useContext(StudyDataContext);
+  if (!context) throw new Error("useStudyData must be used inside StudyDataProvider");
+  return context;
+}

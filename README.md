@@ -1,107 +1,115 @@
 # TutorTwin
 
-An online-first study platform for GED and IGCSE students: focused lessons, topic quizzes,
-flashcards, a searchable paper library, and a two-layer AI tutor. Built with React, TypeScript
-and Vite. The browser app runs without a backend; production accounts, cloud sync and secure AI
-proxying are the next phase.
+An online-first, dark-by-default study platform for GED and IGCSE students. It combines focused
+lessons, quizzes, flashcards, a searchable paper library and a two-layer AI tutor. The MVP runs as
+a static React application; provider keys are optional.
 
-## Run locally
+## Quick start
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm run build      # production build -> dist/
-npm run preview    # preview the production build
+npm run dev          # local development on port 5173
+npm run build        # TypeScript check + production build in dist/
+npm run preview      # preview the production build
+npm test             # core regression tests
 ```
 
-`dist/` is a static site and can be deployed to Vercel, Netlify, Cloudflare Pages or any static
-host. A custom domain and HTTPS come from the host.
+`dist/` can be deployed to any static web host. Online accounts, cloud sync and a secure AI proxy
+are the next platform phase.
 
-## Product areas
+## Tutor connections
 
-| Screen | Purpose |
-| --- | --- |
-| Home | Progress overview, subject selection and continue-learning |
-| Learn | 6 subjects and 25 topics with key points, formulas and worked examples |
-| Quiz | 75 topic questions with instant feedback, explanations and best scores |
-| Cards | Revision cards generated from key points and formulas |
-| AI Tutor | Fast-layer answers with automatic escalation to a reasoning layer |
-| Library | Import `.txt`, `.md` or pasted notes, chunk them and test retrieval |
-| Settings | Provider selection, API keys, models, Deep Mode and connection testing |
+TutorTwin is keyless by default. Settings offers three modes:
 
-Progress, documents and settings persist in `localStorage` on the current device.
+1. **Free online (default):** Pollinations Classic, an anonymous public text endpoint. No account
+   or API key is required. The adapter calls its OpenAI-compatible chat endpoint and can fall back
+   to its documented plain-text endpoint. This service is best-effort, rate-limited and intended for
+   prototypes, so the UI shows a clear notice and falls back to the local tutor on failure.
+2. **Offline only:** answers from the built-in curriculum and imported documents without network
+   requests.
+3. **Private provider (optional):** OpenAI-compatible hosted or local endpoints. API key fields are
+   hidden unless this mode is selected. Browser-held keys are for prototypes only; a public launch
+   should move provider calls behind a server-side proxy.
+
+Do not enter personal information into public AI endpoints. Verify important answers with a
+textbook or teacher. The public endpoint's current limits are documented by
+[Pollinations](https://github.com/pollinations/pollinations/blob/master/APIDOCS.md).
 
 ## Two-layer tutor
 
-1. The student asks a question.
-2. On-device retrieval selects relevant curriculum and imported-library chunks.
-3. Layer 1, a fast model, answers routine questions.
-4. If the question is flagged as difficult, looks multi-step, or Deep Mode is enabled,
-   Layer 2, a reasoning model, verifies the draft and produces a clearer step-by-step answer.
+1. Retrieve relevant chunks from the curriculum and imported library.
+2. Layer 1 produces a fast draft and may flag a problem for deeper work.
+3. Layer 2 checks and expands the answer when Deep Mode is enabled or automatic routing is
+   available on the configured provider.
 
-Any provider with an OpenAI-compatible `/chat/completions` API can be configured: OpenAI,
-DeepSeek, OpenRouter, Gemini's compatible endpoint, or a local Ollama instance. With no provider
-configured, a built-in offline tutor answers from the curriculum.
+Private providers can route hard questions automatically. The anonymous public endpoint uses one
+pass by default because its cooldown makes immediate follow-up requests unreliable; Deep Mode can
+still request a second pass, with a graceful Layer 1 fallback. If the online provider fails, the
+conversation continues with the offline knowledge base instead of breaking the screen.
 
-**Security note:** browser-direct provider calls are suitable for a personal prototype. Before a
-public launch, move provider calls behind a server-side proxy. Never ship a shared or personal
-API key in public client code.
+## Scalable architecture
 
-## Papers: retrieval first, training later
+The original single-file UI has been split into route-level features and shared services:
 
-TutorTwin uses retrieval-augmented generation (RAG) rather than fine-tuning on past papers:
+```text
+src/
+  app/                    Router, lazy loading and route error isolation
+  components/
+    layout/               Application shell and navigation
+    ui/                   Reusable SVG icons
+  features/
+    home/                 Home route
+    learn/                Lessons and topic navigation
+    quiz/                 Quiz state and scoring
+    flashcards/           Deck generation, shuffling and revision
+    tutor/                Provider adapters, two-layer service, chat session
+    library/              Document ingestion and retrieval testing
+    settings/             Connection modes and provider configuration
+  state/                  Theme, study data and persistence providers
+  hooks/                  Reusable hooks
+  lib/                    RAG engine and shared utilities
+  data/                   Curriculum source of truth
+```
 
-1. Imported text is split into overlapping chunks and indexed immediately.
-2. A question retrieves the most relevant chunks.
-3. Those chunks become context for the tutor, which can show its sources.
+Key design choices:
 
-This is fast, updatable and avoids treating copyrighted exam papers as training data. A later
-phase can fine-tune a small model on original question-answer pairs distilled from the reasoning
-layer if real usage justifies the cost.
+- **URL-based routes** with lazy-loaded feature bundles.
+- **Provider interfaces** so new AI services can be added without rewriting tutor UI.
+- **Central study-data context** with versioned storage keys and one document-ingestion pipeline.
+- **Persistent tutor session** across route changes.
+- **Error boundaries per route** so a feature failure does not blank the entire app.
+- **Unit tests** for curriculum integrity, RAG retrieval, settings defaults and provider behavior.
+- **Design tokens** for dark/light themes and reduced-motion support.
+- **No gradients and no emoji-based UI icons.**
 
-## Design
+## Theme
 
-- Neutral surfaces, one functional blue accent, no gradients and no emoji-based icons.
-- Inline SVG iconography and Inter typography.
-- Restrained page, message, hover and progress transitions.
-- Responsive desktop sidebar and mobile bottom navigation.
-- Reduced-motion support via `prefers-reduced-motion`.
+Dark is the default. The boot script applies the saved theme before React renders to avoid a flash;
+the theme control in the sidebar, mobile header and Settings switches to light mode and persists
+the choice locally.
+
+## Data and retrieval
+
+Imported text is split into overlapping chunks and indexed in the browser. Retrieval uses keyword
+scoring today; the service boundary allows embeddings and a vector database to replace it later.
+Progress, imported documents and settings use versioned `localStorage` keys.
+
+Curriculum content is original study material aligned to Cambridge IGCSE (0580/0625/0620) and GED
+syllabi, not copied exam content.
 
 ## Roadmap
 
-1. **Web MVP (current):** static online study app, local progress, RAG library and two-layer tutor.
-2. **Online platform:** deploy publicly; add authentication, a database, cloud sync, embeddings,
-   semantic search, a secure AI proxy, rate limits and analytics.
-3. **Mobile packaging (later):** wrap the validated web product with Capacitor for Android.
-   Configuration is already present in `capacitor.config.ts`.
-4. **Optional model work:** expand original content and evaluate a distilled offline model.
+1. **Web MVP (current):** dark responsive app, local progress, keyless online tutor and offline fallback.
+2. **Online platform:** authentication, database, cloud sync, embeddings, secure provider proxy,
+   observability, rate limits and usage analytics.
+3. **Mobile packaging (later):** wrap the validated product with Capacitor. Configuration is already
+   present in `capacitor.config.ts`.
+4. **Optional model work:** expand original content and evaluate a distilled model if usage justifies it.
 
 ## Mobile packaging, when needed
 
-The Android wrapper is intentionally secondary to the online product. On a machine with Android
-Studio, run:
-
 ```bash
-npm run cap:add-android   # once
-npm run cap:sync          # build web app and sync into Android
-npm run cap:open          # Android Studio -> Build APK
+npm run cap:add-android   # once, on a machine with Android Studio
+npm run cap:sync
+npm run cap:open
 ```
-
-## Project structure
-
-```text
-index.html                  Vite entry
-capacitor.config.ts         Optional Android packaging config
-src/
-  main.tsx                  React root
-  App.tsx                   Application screens and state
-  styles.css                Design tokens, responsive layout and motion
-  components/Icon.tsx       Inline SVG icon set
-  data/curriculum.ts        Original GED and IGCSE-aligned curriculum
-  lib/rag.ts                Chunking, retrieval and offline tutor
-  lib/ai.ts                 Provider presets and two-layer tutor routing
-  lib/store.ts              localStorage-backed state hook
-```
-
-Curriculum content is original study material aligned to Cambridge IGCSE (0580/0625/0620) and
-GED syllabi. It is not copied exam content.

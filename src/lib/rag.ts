@@ -132,7 +132,7 @@ export function offlineAnswer(
   if (!hits.length && !topics.length) {
     return {
       answer:
-        "I couldn't find that in the built-in curriculum or your imported papers yet. Try asking about a topic like \"Pythagoras\", \"fractions\", \"Newton's laws\", \"acids\" or \"main idea\" — or import a past paper in the Library tab and ask me from it.\n\nTip: in Settings you can add an AI provider API key to unlock full two-layer tutoring on any question.",
+        "I couldn't find that in the built-in curriculum or your imported papers yet. Try asking about a topic like \"Pythagoras\", \"fractions\", \"Newton's laws\", \"acids\" or \"main idea\" — or import a past paper in the Library tab and ask me from it.\n\nTip: switch to Free online in Settings for AI explanations on any question — no API key needed.",
       sources: [],
       usedReasoning: false,
     };
@@ -157,7 +157,7 @@ export function offlineAnswer(
       `From your materials, the most relevant part is:\n\n${hits.map((h) => `“${h.chunk.text.slice(0, 420)}${h.chunk.text.length > 420 ? "…" : ""}”`).join("\n\n")}`
     );
     parts.push(
-      "Try rephrasing with the exact topic words (e.g. “forces”, “percentages”, “inference”), or add an API key in Settings for full AI explanations."
+      "Try rephrasing with the exact topic words (e.g. “forces”, “percentages”, “inference”), or switch to Free online in Settings for full AI explanations."
     );
   }
 

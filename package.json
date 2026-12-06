@@ -1,8 +1,8 @@
 {
   "name": "tutortwin",
   "private": true,
-  "version": "0.1.0",
-  "description": "TutorTwin — GED & IGCSE study app with a two-layer AI tutor (fast model + reasoning model), RAG over imported past papers, quizzes and flashcards. Capacitor-ready for Android APK.",
+  "version": "0.2.0",
+  "description": "TutorTwin — dark, online-first GED and IGCSE study platform with a keyless-by-default two-layer AI tutor, modular React architecture and Capacitor-ready mobile packaging.",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
@@ -10,13 +10,16 @@
     "preview": "vite preview --host 0.0.0.0 --port 5173",
     "cap:add-android": "cap add android",
     "cap:sync": "npm run build && cap sync android",
-    "cap:open": "cap open android"
+    "cap:open": "cap open android",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.0.0",
@@ -24,6 +27,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "^5.7.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^3.2.7"
   }
 }

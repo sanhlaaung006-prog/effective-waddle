@@ -24,7 +24,11 @@ export type IconName =
   | "chemistry"
   | "science"
   | "language"
-  | "clock";
+  | "clock"
+  | "sun"
+  | "moon"
+  | "globe"
+  | "shield";
 
 const paths: Record<IconName, ReactNode> = {
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5M9 21v-7h6v7" /></>,
@@ -51,6 +55,10 @@ const paths: Record<IconName, ReactNode> = {
   science: <><path d="M9 3h6M10 3v5l-6 11a2 2 0 0 0 1.8 3h12.4a2 2 0 0 0 1.8-3L14 8V3" /><path d="M8 16h8M12 8v2" /></>,
   language: <><path d="M4 5h7a3 3 0 0 1 3 3v12a3 3 0 0 0-3-3H4Z" /><path d="M20 5h-4a3 3 0 0 0-3 3v12a3 3 0 0 1 3-3h4Z" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" /></>,
+  moon: <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z" />,
+  globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></>,
+  shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></>,
 };
 
 export function Icon({ name, size = 18, className = "" }: { name: IconName; size?: number; className?: string }) {
