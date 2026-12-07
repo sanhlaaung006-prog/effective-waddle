@@ -109,7 +109,7 @@ export function TopicChoiceGrid({
             <span className="topic-choice-copy">
               <strong>{topic.title}</strong>
               <small>
-                {topic.quiz.length} quick questions
+                Adaptive generated practice
                 {quizBest[topic.id] !== undefined ? ` · Best ${quizBest[topic.id]}%` : ""}
               </small>
             </span>

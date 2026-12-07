@@ -23,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
 export const SECONDARY_NAV_ITEMS: NavItem[] = [
   { to: "/mistakes", label: "Mistake notebook", icon: "x" },
   { to: "/analytics", label: "Learning analytics", icon: "chart" },
+  { to: "/characters", label: "Study companions", icon: "users" },
 ];
 
 const ALL_NAV_ITEMS = [...NAV_ITEMS, ...SECONDARY_NAV_ITEMS];

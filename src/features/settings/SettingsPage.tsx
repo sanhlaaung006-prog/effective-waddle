@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useStudyData } from "../../state/StudyDataContext";
 import { useLearningData } from "../learning/LearningDataContext";
 import { useTheme } from "../../state/ThemeContext";
 import { exportCurriculumBundle } from "../../data/curriculum-registry";
+import { CHARACTERS } from "../characters/character-data";
+import { CharacterAvatar } from "../characters/StudyCharacters";
 import {
   CUSTOM_PROVIDERS,
   connectionLabel,
@@ -242,6 +245,39 @@ export function SettingsPage() {
                 <Icon name="sun" size={13} /> Light
               </button>
             </div>
+          </div>
+        </section>
+
+        <section className="card settings-card">
+          <div className="settings-card-head">
+            <div>
+              <p className="eyebrow">STUDY COMPANION</p>
+              <h2>Choose your learning buddy</h2>
+              <p>Your companion reacts to real answers, revision and milestones.</p>
+            </div>
+            <Link className="btn btn-ghost" to="/characters">
+              Character sheet <Icon name="arrow-right" size={14} />
+            </Link>
+          </div>
+          <div className="companion-options" role="radiogroup" aria-label="Study companion">
+            {CHARACTERS.map((character) => (
+              <button
+                key={character.id}
+                type="button"
+                role="radio"
+                aria-checked={preferences.companion === character.id}
+                className={`companion-option ${preferences.companion === character.id ? "active" : ""}`}
+                onClick={() => setPreferences({ companion: character.id })}
+              >
+                <CharacterAvatar character={character.id} mood={preferences.companion === character.id ? "happy" : "idle"} size={72} />
+                <span className="companion-option-copy">
+                  <strong>{character.name}</strong>
+                  <small>{character.role}</small>
+                  <span>{character.description}</span>
+                </span>
+                <span className="connection-radio" />
+              </button>
+            ))}
           </div>
         </section>
 

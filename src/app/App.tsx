@@ -14,6 +14,7 @@ const RevisionPage = lazy(() => import("../features/revision/RevisionPage").then
 const MistakesPage = lazy(() => import("../features/mistakes/MistakesPage").then((module) => ({ default: module.MistakesPage })));
 const ExamPage = lazy(() => import("../features/exam/ExamPage").then((module) => ({ default: module.ExamPage })));
 const AnalyticsPage = lazy(() => import("../features/analytics/AnalyticsPage").then((module) => ({ default: module.AnalyticsPage })));
+const CharactersPage = lazy(() => import("../features/characters/CharactersPage").then((module) => ({ default: module.CharactersPage })));
 
 function PageLoader() {
   return (
@@ -51,6 +52,7 @@ function AppRoutes() {
             <Route path="/mistakes" element={<MistakesPage />} />
             <Route path="/exam" element={<ExamPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/characters" element={<CharactersPage />} />
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

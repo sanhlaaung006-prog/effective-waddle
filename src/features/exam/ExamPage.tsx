@@ -4,14 +4,15 @@ import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { SUBJECTS } from "../../data/curriculum";
 import { findTopic } from "../../components/study/StudyCatalog";
+import type { AssessmentQuestion, QuestionResponse } from "../../data/curriculum-registry";
 import {
-  questionsForSubject,
-  type AssessmentQuestion,
-  type QuestionResponse,
-} from "../../data/curriculum-registry";
+  createLearningSessionSeed,
+  generateExamSession,
+} from "../../lib/generation/question-generator";
 import { evaluateResponse, correctAnswerLabel, responseLabel, formatMarks } from "../../lib/assessment/evaluator";
 import { QuestionRenderer, EvaluationFeedback } from "../../components/assessment/QuestionRenderer";
 import { useLearningData } from "../learning/LearningDataContext";
+import { CharacterAvatar } from "../characters/StudyCharacters";
 import type { ExamResult } from "../learning/engine";
 
 const EXAM_DURATION_SECONDS = 15 * 60;
@@ -25,7 +26,7 @@ function blankResponse(question: AssessmentQuestion): QuestionResponse | null {
 export function ExamPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { recordAttempt, recordExamResult, preferences } = useLearningData();
+  const { recordAttempt, recordExamResult, preferences, profile, hydrated } = useLearningData();
   const preferredSubject = searchParams.get("subject") ?? (preferences.qualification === "GED" ? "ged-maths" : "igcse-maths");
   const [subjectId, setSubjectId] = useState(preferredSubject);
   const [started, setStarted] = useState(false);
@@ -39,7 +40,6 @@ export function ExamPage() {
   const submitted = useRef(false);
 
   const subject = SUBJECTS.find((item) => item.id === subjectId) ?? SUBJECTS[0];
-  const available = useMemo(() => questionsForSubject(subjectId), [subjectId]);
   const question = questions[currentIndex];
   const answeredCount = questions.filter((item) => {
     const response = responses[item.id];
@@ -48,42 +48,14 @@ export function ExamPage() {
     return true;
   }).length;
 
-  function buildExam(activeSubject: string): AssessmentQuestion[] {
-    const bank = questionsForSubject(activeSubject);
-    const seen = new Set<string>();
-    const unique = bank.filter((item) => {
-      if (seen.has(item.prompt)) return false;
-      seen.add(item.prompt);
-      return true;
-    });
-    const shuffle = <T,>(items: T[]): T[] => {
-      const result = [...items];
-      for (let index = result.length - 1; index > 0; index -= 1) {
-        const swap = Math.floor(Math.random() * (index + 1));
-        [result[index], result[swap]] = [result[swap], result[index]];
-      }
-      return result;
-    };
-    const groups = new Map<string, AssessmentQuestion[]>();
-    unique.forEach((item) => groups.set(item.topicId, [...(groups.get(item.topicId) ?? []), item]));
-    const shuffledGroups = [...groups.values()].map((group) => shuffle(group));
-    const selected: AssessmentQuestion[] = [];
-    while (selected.length < Math.min(10, unique.length)) {
-      let added = false;
-      shuffledGroups.forEach((group) => {
-        const next = group.shift();
-        if (next && selected.length < 10) {
-          selected.push(next);
-          added = true;
-        }
-      });
-      if (!added) break;
-    }
-    return selected;
-  }
-
   function startExam() {
-    const examQuestions = buildExam(subjectId);
+    const examSession = generateExamSession({
+      subjectId,
+      profile,
+      seed: createLearningSessionSeed(`exam-${subjectId}`),
+      count: 10,
+    });
+    const examQuestions = examSession.questions;
     if (!examQuestions.length) return;
     setQuestions(examQuestions);
     setResponses({});
@@ -122,6 +94,7 @@ export function ExamPage() {
       finishedAt,
       durationSeconds: Math.round((finishedAt - startedAt) / 1000),
       questionIds: questions.map((item) => item.id),
+      questions,
       responses,
       score,
       maxScore,
@@ -192,6 +165,13 @@ export function ExamPage() {
           <div className="exam-score-ring" style={{ "--score": `${result.percent * 3.6}deg` } as React.CSSProperties}>
             <strong>{result.percent}%</strong><span>score</span>
           </div>
+          <div className="exam-result-character">
+            <CharacterAvatar
+              character={preferences.companion}
+              mood={result.percent >= 85 ? "celebrate" : result.percent >= 50 ? "focused" : "thinking"}
+              size={92}
+            />
+          </div>
           <div>
             <h2>Question review</h2>
             <p className="muted">Every mark was calculated by the deterministic assessment engine. Use the review below to correct mistakes, then revisit them in your mistake notebook.</p>
@@ -256,12 +236,22 @@ export function ExamPage() {
           </select>
           <div className="exam-rules">
             <div><Icon name="clock" size={18} /><span><strong>15 minutes</strong><small>Visible countdown timer</small></span></div>
-            <div><Icon name="file" size={18} /><span><strong>Up to 10 questions</strong><small>{available.length} validated questions in this bank</small></span></div>
+            <div><Icon name="file" size={18} /><span><strong>Up to 10 fresh questions</strong><small>Generated to cover your current profile</small></span></div>
             <div><Icon name="check" size={18} /><span><strong>Deterministic marking</strong><small>No AI needed to calculate your result</small></span></div>
             <div><Icon name="bookmark" size={18} /><span><strong>Flag and navigate</strong><small>Review before you submit</small></span></div>
           </div>
-          <button className="btn btn-primary btn-wide" type="button" onClick={startExam} disabled={!available.length}>
-            Start examination <Icon name="arrow-right" size={16} />
+          <div className="adaptive-session-note">
+            <div className="adaptive-session-summary">
+              <span className="adaptive-session-icon"><Icon name="shuffle" size={15} /></span>
+              <span>
+                <strong>A paper generated for your profile</strong>
+                <small>Mastery, mistakes and challenge level shape the selection; a seed makes this paper stable once started.</small>
+              </span>
+            </div>
+          </div>
+          <button className="btn btn-primary btn-wide" type="button" onClick={startExam} disabled={!hydrated}>
+            {hydrated ? "Generate and start examination" : "Loading your learning profile…"}
+            {hydrated && <Icon name="arrow-right" size={16} />}
           </button>
         </div>
       </section>

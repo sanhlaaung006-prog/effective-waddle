@@ -3,6 +3,7 @@ import {
   objectivesForTopic,
   type AssessmentQuestion,
   type QuestionResponse,
+  type QuestionType,
 } from "../../data/curriculum-registry";
 import { evaluateResponse, responseLabel, correctAnswerLabel } from "../../lib/assessment/evaluator";
 
@@ -57,6 +58,10 @@ export interface LearningAttempt {
   answer: string;
   correctAnswer: string;
   xp: number;
+  questionType?: QuestionType;
+  generated?: boolean;
+  /** Prompt snapshot used to avoid repeating recently seen generated content. */
+  questionPrompt?: string;
 }
 
 export interface MistakeRecord {
@@ -70,6 +75,8 @@ export interface MistakeRecord {
   lastAnswer: string;
   resolvedAt: number | null;
   resolutionAttempts: number;
+  /** Snapshot so generated questions remain reviewable after reload. */
+  question?: AssessmentQuestion;
 }
 
 export interface LessonCompletion {
@@ -90,6 +97,8 @@ export interface ExamResult {
   maxScore: number;
   percent: number;
   flaggedIds: string[];
+  /** Generated exam questions are embedded for durable review/export. */
+  questions?: AssessmentQuestion[];
 }
 
 export interface LearningSnapshot {
@@ -243,6 +252,12 @@ export function normalizeLearningSnapshot(value: unknown): LearningSnapshot {
         lastAnswer: typeof mistake.lastAnswer === "string" ? mistake.lastAnswer : "No answer",
         resolvedAt: typeof mistake.resolvedAt === "number" ? mistake.resolvedAt : null,
         resolutionAttempts: Math.max(0, finite(mistake.resolutionAttempts)),
+        ...(isRecord(mistake.question)
+          && typeof mistake.question.id === "string"
+          && typeof mistake.question.prompt === "string"
+          && typeof mistake.question.type === "string"
+          ? { question: mistake.question as unknown as AssessmentQuestion }
+          : {}),
       };
     });
   }
@@ -431,6 +446,9 @@ export function applyAttempt(snapshot: LearningSnapshot, input: AttemptInput): L
     answer,
     correctAnswer,
     xp,
+    questionType: input.question.type,
+    generated: input.question.id.startsWith("generated:"),
+    questionPrompt: input.question.prompt,
   };
 
   const existingMistake = snapshot.mistakes[input.question.id];
@@ -447,12 +465,14 @@ export function applyAttempt(snapshot: LearningSnapshot, input: AttemptInput): L
       lastAnswer: answer,
       resolvedAt: null,
       resolutionAttempts: existingMistake?.resolutionAttempts ?? 0,
+      question: input.question,
     };
   } else if (existingMistake && !existingMistake.resolvedAt) {
     mistakes[input.question.id] = {
       ...existingMistake,
       resolvedAt: timestamp,
       resolutionAttempts: existingMistake.resolutionAttempts + 1,
+      question: existingMistake.question ?? input.question,
     };
   }
 

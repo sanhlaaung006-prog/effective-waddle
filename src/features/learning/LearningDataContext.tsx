@@ -27,6 +27,7 @@ import {
   normalizeLearningPreferences,
   type LearningPreferences,
 } from "./learning-preferences";
+import { buildLearnerProfile, type LearnerProfile } from "./profile";
 
 const SNAPSHOT_KEY = "learning-snapshot-v1";
 
@@ -35,6 +36,7 @@ interface LearningDataContextValue {
   hydrated: boolean;
   preferences: LearningPreferences;
   recommendations: Recommendation[];
+  profile: LearnerProfile;
   dueCount: number;
   todayXp: number;
   streak: number;
@@ -125,6 +127,7 @@ export function LearningDataProvider({ children }: { children: ReactNode }) {
 
   const now = Date.now();
   const recommendations = useMemo(() => buildRecommendations(snapshot, now), [snapshot, now]);
+  const profile = useMemo(() => buildLearnerProfile(snapshot, preferences, now), [snapshot, preferences, now]);
   const dueCount = useMemo(() => dueObjectives(snapshot, now).length, [snapshot, now]);
   const todayXp = snapshot.xpByDate[dateKey(now)] ?? 0;
   const streak = useMemo(() => calculateStreak(snapshot.xpByDate, now), [snapshot, now]);
@@ -136,6 +139,7 @@ export function LearningDataProvider({ children }: { children: ReactNode }) {
     hydrated,
     preferences,
     recommendations,
+    profile,
     dueCount,
     todayXp,
     streak,
@@ -153,6 +157,7 @@ export function LearningDataProvider({ children }: { children: ReactNode }) {
     hydrated,
     preferences,
     recommendations,
+    profile,
     dueCount,
     todayXp,
     streak,

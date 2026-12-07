@@ -1,12 +1,16 @@
-const SHELL_CACHE = "tutortwin-shell-v3";
-const RUNTIME_CACHE = "tutortwin-runtime-v3";
+const SHELL_CACHE = "tutortwin-shell-v4";
+const RUNTIME_CACHE = "tutortwin-runtime-v4";
 const SHELL_FILES = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
-  "/icons/tutortwin-icon.svg"
+  "/icons/tutortwin-icon.svg",
+  "/characters/milo.svg",
+  "/characters/nori.svg",
+  "/characters/bit.svg",
+  "/characters/tutortwin-character-sheet.svg"
 ];
 
 self.addEventListener("install", (event) => {

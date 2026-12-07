@@ -215,6 +215,11 @@ export const LESSONS: CurriculumLesson[] = ALL_TOPICS.map(({ topic }) => ({
   ],
 }));
 
+/**
+ * Authored reference bank kept for curriculum exports and verification.
+ * Live lessons, quizzes, revision and examinations use the profile-driven
+ * generator in lib/generation rather than these fixed prompts.
+ */
 function buildQuestionBank(): AssessmentQuestion[] {
   return ALL_TOPICS.flatMap(({ subject, topic }) =>
     topic.quiz.map((question, index) => {

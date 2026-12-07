@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { SUBJECTS, type ExamBoard } from "../../data/curriculum";
 import { Icon } from "../../components/ui/Icon";
@@ -13,30 +13,32 @@ import {
 } from "../../components/study/StudyCatalog";
 import { useStudyData } from "../../state/StudyDataContext";
 import { useLearningData } from "../learning/LearningDataContext";
+import { CharacterAvatar } from "../characters/StudyCharacters";
+import type { AssessmentQuestion, QuestionResponse } from "../../data/curriculum-registry";
 import {
-  questionsForTopic,
-  type AssessmentQuestion,
-  type QuestionResponse,
-} from "../../data/curriculum-registry";
+  createLearningSessionSeed,
+  generateLearningSession,
+} from "../../lib/generation/question-generator";
 import { evaluateResponse, formatMarks, type EvaluationResult } from "../../lib/assessment/evaluator";
 import { EvaluationFeedback, QuestionRenderer } from "../../components/assessment/QuestionRenderer";
 
 export function QuizPage() {
   const { topicId, subjectId } = useParams();
-  if (topicId) return <QuizRunner topicId={topicId} />;
+  if (topicId) return <QuizRunner key={topicId} topicId={topicId} />;
   if (subjectId) return <QuizSubject subjectId={subjectId} />;
   return <QuizPicker />;
 }
 
 function QuizPicker() {
   const navigate = useNavigate();
-  const [board, setBoard] = useState<ExamBoard>("IGCSE");
+  const { preferences } = useLearningData();
+  const [board, setBoard] = useState<ExamBoard>(preferences.qualification);
   return (
     <section className="page">
       <PageHeader
-        eyebrow="PRACTICE"
-        title="Choose a quick quiz"
-        description="A few questions, instant feedback, and a simple score at the end."
+        eyebrow="ADAPTIVE PRACTICE"
+        title="Fresh questions, built around you"
+        description="Every set is generated from your qualification, mastery, mistakes and current challenge level. Marking stays deterministic."
         action={<ExamBoardSwitch value={board} onChange={setBoard} />}
       />
       <SubjectGrid board={board} onSelect={(subject) => navigate(`/quiz/subject/${subject.id}`)} />
@@ -65,7 +67,7 @@ function QuizSubject({ subjectId }: { subjectId: string }) {
       <PageHeader
         eyebrow={subject.board}
         title={`${subject.name} quizzes`}
-        description="Pick a topic. You can retry as often as you like."
+        description="Pick a topic. Every retry generates new values, examples and question formats."
       />
       <TopicChoiceGrid
         subject={subject}
@@ -93,13 +95,27 @@ function responseReady(response: QuestionResponse | null): boolean {
 function QuizRunner({ topicId }: { topicId: string }) {
   const navigate = useNavigate();
   const { quizBest, recordQuiz } = useStudyData();
-  const { recordAttempt } = useLearningData();
+  const { recordAttempt, preferences, profile, hydrated } = useLearningData();
   const [searchParams] = useSearchParams();
   const revisionMode = searchParams.get("mode") === "revision";
   const questionStartedAt = useRef(Date.now());
   const entry = findTopic(topicId);
   const quizEntry = entry ?? { subject: SUBJECTS[0], topic: SUBJECTS[0].topics[0] };
-  const questions = questionsForTopic(quizEntry.topic.id);
+  const [sessionNonce, setSessionNonce] = useState(() => createLearningSessionSeed(topicId));
+  const session = useMemo(
+    () => generateLearningSession({
+      topicId: quizEntry.topic.id,
+      profile,
+      seed: sessionNonce,
+      mode: revisionMode ? "revision" : "quiz",
+    }),
+    // Keep the current set stable while answers update the learner profile.
+    // A new nonce intentionally creates a fresh set. Wait for local evidence
+    // so a reload uses the saved learner model rather than the empty default.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [quizEntry.topic.id, sessionNonce, revisionMode, hydrated]
+  );
+  const questions = session.questions;
   const [index, setIndex] = useState(0);
   const [response, setResponse] = useState<QuestionResponse | null>(null);
   const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
@@ -122,21 +138,33 @@ function QuizRunner({ topicId }: { topicId: string }) {
   }
 
   useEffect(() => {
+    setSessionNonce(createLearningSessionSeed(topicId));
     setIndex(0);
     setScore(0);
     setMaxScore(0);
     setDone(false);
-    prepareQuestion(questions[0]);
-    // The bank is static; changing topic reinitialises the runner.
+    setEvaluation(null);
+    setResponse(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quizEntry.topic.id]);
+  }, [topicId, revisionMode]);
+
+  useEffect(() => {
+    setIndex(0);
+    setScore(0);
+    setMaxScore(0);
+    setDone(false);
+    prepareQuestion(session.questions[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.seed]);
 
   function reset() {
+    setSessionNonce(createLearningSessionSeed(`${topicId}-retry`));
     setIndex(0);
     setScore(0);
     setMaxScore(0);
     setDone(false);
-    prepareQuestion(questions[0]);
+    setEvaluation(null);
+    setResponse(null);
   }
 
   function checkAnswer() {
@@ -175,11 +203,28 @@ function QuizRunner({ topicId }: { topicId: string }) {
         <span className="change-topic">Change topic <Icon name="arrow-right" size={14} /></span>
       </button>
 
+      <div className="adaptive-session-note">
+        <div className="adaptive-session-summary">
+          <span className="adaptive-session-icon"><Icon name="shuffle" size={15} /></span>
+          <span>
+            <strong>Generated for your profile</strong>
+            <small>{session.profileSummary}</small>
+          </span>
+        </div>
+        <details>
+          <summary>Why these questions?</summary>
+          <ul>
+            {session.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+          </ul>
+          <p>Difficulty range: {session.difficultyRange[0]}–{session.difficultyRange[1]} · Fresh values, same curriculum objectives.</p>
+        </details>
+      </div>
+
       {!done && question ? (
         <div className="card quiz-card">
           <div className="quiz-meta">
             <span>Question {index + 1} of {total}</span>
-            <span>{revisionMode ? "Revision · spaced retrieval" : `${formatMarks(score)} mark${score === 1 ? "" : "s"} so far`}</span>
+            <span>{revisionMode ? "Revision · new retrieval set" : `${formatMarks(score)} mark${score === 1 ? "" : "s"} so far`}</span>
           </div>
           <div className="progress-track">
             <div
@@ -211,7 +256,7 @@ function QuizRunner({ topicId }: { topicId: string }) {
             </div>
           )}
           {hintVisible && !evaluation && <div className="hint-box"><strong>Hint</strong> {question.hints[0]}</div>}
-          {evaluation && <EvaluationFeedback evaluation={evaluation} question={question} />}
+          {evaluation && <EvaluationFeedback evaluation={evaluation} question={question} showCompanion />}
           {evaluation && (
             <button className="btn btn-primary quiz-next" type="button" onClick={next}>
               {index + 1 >= total ? "See my result" : "Next question"}
@@ -221,18 +266,25 @@ function QuizRunner({ topicId }: { topicId: string }) {
         </div>
       ) : (
         <div className="card quiz-result">
+          <div className="quiz-result-character">
+            <CharacterAvatar
+              character={preferences.companion}
+              mood={maxScore && score / maxScore >= 0.7 ? "celebrate" : "thinking"}
+              size={104}
+            />
+          </div>
           <div className="result-score">
             <strong>{maxScore ? Math.round((score / maxScore) * 100) : 0}%</strong>
             <span>your score</span>
           </div>
-          <p className="eyebrow">{revisionMode ? "REVISION SAVED" : "NICE WORK"}</p>
+          <p className="eyebrow">{revisionMode ? "REVISION SAVED" : "ADAPTIVE SET COMPLETE"}</p>
           <h1>{formatMarks(score)} out of {formatMarks(maxScore)} marks</h1>
           <p className="page-description">
             {revisionMode ? "Your next review has been rescheduled from this retrieval." : `Best for this topic: ${quizBest[quizEntry.topic.id] ?? 0}%`}
           </p>
           <div className="lesson-actions center">
             <button className="btn btn-primary" type="button" onClick={reset}>
-              <Icon name="shuffle" size={15} /> Try again
+              <Icon name="shuffle" size={15} /> Generate new set
             </button>
             <button
               className="btn btn-secondary"

@@ -37,9 +37,14 @@ or separate backend to run.
   descriptions, technical labels and long dropdowns are kept out of the main study flow.
 - **Structured lessons:** objectives, explanation, worked demonstration, guided practice,
   independent practice, assessment and summary are separate data-driven stages.
+- **Profile-generated practice:** lesson, quiz, revision and examination questions are generated
+  on-device from qualification, objective mastery, unresolved mistakes, challenge level and revision
+  history. Seeded generators produce fresh values, contexts and distractors, and every question passes
+  the structured schema before use. Repeating a seed reproduces the same paper for review.
 - **Deterministic assessment:** multiple-choice, multiple-select, true/false, numeric, short-text,
   matching and ordering questions share validated schemas and safe marking. Mathematical input uses
-  a recursive-descent parser, never JavaScript `eval` or an LLM.
+  a recursive-descent parser, never JavaScript `eval` or an LLM. Generated questions use exactly the
+  same deterministic marking path as every other question.
 - **Adaptive learning:** mastery evidence combines correctness, difficulty, hints, independence,
   recency, question diversity, repeated attempts and delayed recall.
 - **Spaced revision and mistakes:** objective-level schedules bring work back when retention needs
@@ -48,6 +53,9 @@ or separate backend to run.
   marking and objective-level review. It is not presented as an official examination paper.
 - **Real analytics and milestones:** activity, XP, streaks, achievements and mastery are derived
   only from saved lessons, answers, revision and exams.
+- **Original study companions:** Milo, Nori and Bit are editable vector characters with six
+  learning-state expressions. The chosen companion appears in lessons, feedback and milestones;
+  the character studio provides standalone SVGs, a vector sheet and cast metadata for design work.
 - **Reduced-motion support:** transitions respect the operating system preference.
 
 ## Tutor connections
@@ -103,6 +111,7 @@ src/
     mistakes/             Error notebook and retry workflow
     exam/                 Timed examination simulator and review
     analytics/            Mastery, activity and achievement views
+    characters/           Original SVG companions, expressions and character studio
     flashcards/           Deck generation, shuffling and revision
     tutor/                Provider adapters, two-layer service and persistent chat history
     library/              Document ingestion and passage retrieval
@@ -115,6 +124,8 @@ src/
     storage/              IndexedDB persistence with a graceful fallback
     rag.ts                Document indexing and retrieval
   data/                   Curriculum packages, objectives and question bank
+public/
+  characters/            Editable character SVGs and the importable vector sheet
 ```
 
 Key design choices:
@@ -131,8 +142,8 @@ Key design choices:
 - **Settings normalization** so retired or malformed persisted values cannot break the app.
 - **Persistent tutor conversations** with on-device history, generated titles and deletion controls.
 - **Error boundaries per route** so a feature failure does not blank the entire app.
-- **Installable offline shell:** a versioned service worker caches the application and curriculum;
-  lesson completion and assessments work without a network.
+- **Installable offline shell:** a versioned service worker caches the application, curriculum and
+  character assets; lesson completion and assessments work without a network.
 - **Unit and rendering tests** for curriculum integrity, question validation, safe mathematical
   marking, mastery evidence, revision, mistakes, RAG, settings, providers, chat and page rendering.
 - **Design tokens** for monochrome dark and light interfaces, codified typography and reduced-motion support.
@@ -141,10 +152,29 @@ Key design choices:
 ## Visual system
 
 TutorTwin is absolute dark by default: true-black backgrounds, graphite surfaces, white type and
-neutral status accents. A light mode is available from the top bar or Settings. There are no colored
-theme accents in either mode. Hairline edges, subtle grids, monospaced labels and small technical
-markers provide the cybernetic character without compromising readability. Higher-contrast system
-preferences receive stronger borders automatically.
+neutral interface accents. A light mode is available from the top bar or Settings. The surrounding
+interface stays monochrome; the original study companions provide the only deliberate character
+colour. Hairline edges, subtle grids, monospaced labels and small technical markers provide the
+cybernetic character without compromising readability. Higher-contrast system preferences receive
+stronger borders automatically.
+
+## Study companions and editable artwork
+
+The Study Crew uses a shared 140 × 140 SVG artboard, a consistent ink outline and four editable
+colour tokens per character: `ink`, `primary`, `soft` and `paper`. Milo guides the next learning
+step, Nori supports mathematics and Bit supports computing. Each has ready, hello, thinking,
+focused, correct and milestone states. Character reactions are tied to real evaluation, hint,
+lesson and examination state rather than simulated progress.
+
+Open **Study companions** from search or Settings to preview expressions, choose a companion,
+download an individual SVG or export cast metadata. `public/characters/` contains:
+
+- `milo.svg`, `nori.svg` and `bit.svg` — standalone editable vector artwork with named groups.
+- `tutortwin-character-sheet.svg` — all three characters and all 18 expressions, including palette
+  tokens and layer names, suitable as a Forma or Figma import starting point.
+
+The artwork was created as repository-native SVG. It was not generated inside Forma, and no
+external character IP, stock illustration or raster image service is used.
 
 ## Data and retrieval
 
@@ -161,8 +191,8 @@ banks validate before publication.
 ## Roadmap
 
 1. **Adaptive web MVP (current):** versioned curriculum, structured lessons, deterministic
-   assessment, local mastery/revision/mistake evidence, exam simulation, analytics, installable
-   offline support and a keyless online tutor.
+   assessment, local mastery/revision/mistake evidence, exam simulation, analytics, original study
+   companions, installable offline support and a keyless online tutor.
 2. **Online platform:** authentication, database, cloud sync, embeddings, observability and a
    server-side private-provider proxy only when those features are needed.
 3. **Mobile packaging (later):** wrap the validated product with Capacitor. Configuration is already

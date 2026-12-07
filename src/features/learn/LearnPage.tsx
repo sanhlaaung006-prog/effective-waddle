@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { ExamBoard } from "../../data/curriculum";
 import { Icon } from "../../components/ui/Icon";
@@ -13,24 +13,28 @@ import {
 import { useStudyData } from "../../state/StudyDataContext";
 import {
   objectivesForTopic,
-  questionsForTopic,
   type AssessmentQuestion,
   type QuestionResponse,
 } from "../../data/curriculum-registry";
-import { evaluateResponse, type EvaluationResult } from "../../lib/assessment/evaluator";
+import {
+  createLearningSessionSeed,
+  generateLearningSession,
+} from "../../lib/generation/question-generator";
+import { correctAnswerLabel, evaluateResponse, type EvaluationResult } from "../../lib/assessment/evaluator";
 import { EvaluationFeedback, QuestionRenderer } from "../../components/assessment/QuestionRenderer";
 import { useLearningData } from "../learning/LearningDataContext";
 
 export function LearnPage() {
   const { topicId, subjectId } = useParams();
-  if (topicId) return <LessonView topicId={topicId} />;
+  if (topicId) return <LessonView key={topicId} topicId={topicId} />;
   if (subjectId) return <SubjectTopics subjectId={subjectId} />;
   return <SubjectPicker />;
 }
 
 function SubjectPicker() {
   const navigate = useNavigate();
-  const [board, setBoard] = useState<ExamBoard>("IGCSE");
+  const { preferences } = useLearningData();
+  const [board, setBoard] = useState<ExamBoard>(preferences.qualification);
 
   return (
     <section className="page">
@@ -167,7 +171,7 @@ function LessonPractice({
         </div>
       )}
       {hintVisible && !evaluation && <div className="hint-box"><strong>Hint</strong> {question.hints[0]}</div>}
-      {evaluation && <EvaluationFeedback evaluation={evaluation} question={question} />}
+      {evaluation && <EvaluationFeedback evaluation={evaluation} question={question} showCompanion />}
       {evaluation && (
         <button className="btn btn-primary" type="button" onClick={onContinue}>
           Continue <Icon name="arrow-right" size={16} />
@@ -180,7 +184,7 @@ function LessonPractice({
 function LessonView({ topicId }: { topicId: string }) {
   const navigate = useNavigate();
   const { completed, toggleTopic } = useStudyData();
-  const { topicMasteryFor } = useLearningData();
+  const { profile, topicMasteryFor, hydrated } = useLearningData();
   const entry = findTopic(topicId);
   const [stageIndex, setStageIndex] = useState(0);
 
@@ -201,8 +205,22 @@ function LessonView({ topicId }: { topicId: string }) {
   const nextTopic = subject.topics[topicIndex + 1];
   const isDone = Boolean(completed[topic.id]);
   const objectives = objectivesForTopic(topic.id);
-  const questions = questionsForTopic(topic.id);
+  const [lessonSeed] = useState(() => createLearningSessionSeed(`lesson-${topic.id}`));
+  const lessonSession = useMemo(
+    () => generateLearningSession({
+      topicId: topic.id,
+      profile,
+      seed: lessonSeed,
+      count: 5,
+      mode: "lesson",
+    }),
+    // Keep this lesson's generated items stable while attempts update mastery.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [topic.id, lessonSeed, hydrated]
+  );
+  const questions = lessonSession.questions;
   const stage = LESSON_STAGES[stageIndex];
+  const demonstrationQuestion = questions[4] ?? questions[0];
   const guidedQuestion = questions[0];
   const independentQuestion = questions[1] ?? questions[0];
   const applicationQuestion = questions[3] ?? questions[Math.min(2, questions.length - 1)];
@@ -262,6 +280,21 @@ function LessonView({ topicId }: { topicId: string }) {
               <Icon name="file" size={16} />
               <span>Original TutorTwin lesson. Document-level syllabus verification is still pending.</span>
             </div>
+            <div className="adaptive-session-note lesson-session-note">
+              <div className="adaptive-session-summary">
+                <span className="adaptive-session-icon"><Icon name="shuffle" size={15} /></span>
+                <span>
+                  <strong>Your profile shapes this lesson</strong>
+                  <small>Fresh practice, application and check questions generated from your current mastery and mistakes.</small>
+                </span>
+              </div>
+              <details>
+                <summary>Why these questions?</summary>
+                <ul>
+                  {lessonSession.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                </ul>
+              </details>
+            </div>
             <button className="btn btn-primary" type="button" onClick={nextStage}>Start explanation <Icon name="arrow-right" size={15} /></button>
           </section>
         )}
@@ -284,16 +317,16 @@ function LessonView({ topicId }: { topicId: string }) {
           </section>
         )}
 
-        {stage.id === "demonstration" && (
+        {stage.id === "demonstration" && demonstrationQuestion && (
           <section className="lesson-section lesson-stage">
-            <p className="eyebrow">DEMONSTRATION</p>
+            <p className="eyebrow">DEMONSTRATION · GENERATED FOR YOU</p>
             <h2>See it in action</h2>
             <div className="example-box">
-              <p className="example-q">{topic.example.question}</p>
+              <p className="example-q">{demonstrationQuestion.prompt}</p>
               <ol>
-                {topic.example.working.map((step) => <li key={step}>{step}</li>)}
+                <li>{demonstrationQuestion.explanation}</li>
               </ol>
-              <p className="example-a">Answer: <strong>{topic.example.answer}</strong></p>
+              <p className="example-a">Answer: <strong>{correctAnswerLabel(demonstrationQuestion)}</strong></p>
             </div>
             <button className="btn btn-primary" type="button" onClick={nextStage}>Try it with support <Icon name="arrow-right" size={15} /></button>
           </section>

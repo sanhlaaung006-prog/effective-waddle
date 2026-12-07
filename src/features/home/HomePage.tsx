@@ -7,6 +7,8 @@ import { ExamBoardSwitch, SubjectGrid } from "../../components/study/StudyCatalo
 import { useStudyData } from "../../state/StudyDataContext";
 import { useLearningData } from "../learning/LearningDataContext";
 import { subjectMastery } from "../learning/engine";
+import { CHARACTERS, characterFor, type CharacterMood } from "../characters/character-data";
+import { CharacterAvatar } from "../characters/StudyCharacters";
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -44,6 +46,19 @@ export function HomePage() {
   }).format(new Date());
   const goalPercent = Math.min(100, Math.round((todayXp / preferences.dailyGoalXp) * 100));
   const hasLearningData = snapshot.attempts.length > 0 || Object.keys(snapshot.lessons).length > 0;
+  const companion = characterFor(preferences.companion);
+  const companionMood: CharacterMood = !hasLearningData
+    ? "wave"
+    : dueCount > 0 || mistakeCount > 0
+      ? "thinking"
+      : "happy";
+  const guideMessage = dueCount > 0
+    ? `${dueCount} review${dueCount === 1 ? " is" : "s are"} ready. A short retrieval session is the best next step.`
+    : mistakeCount > 0
+      ? `${mistakeCount} tricky question${mistakeCount === 1 ? " is" : "s are"} waiting for a retry.`
+      : hasLearningData
+        ? "Your next step is based on your saved answers and mastery."
+        : "Pick a subject. We will start with one short, focused lesson.";
 
   function chooseBoard(nextBoard: ExamBoard) {
     setBoard(nextBoard);
@@ -127,8 +142,8 @@ export function HomePage() {
           <div className="continue-visual" aria-hidden="true">
             <span className="continue-orbit orbit-one" />
             <span className="continue-orbit orbit-two" />
-            <span className="continue-symbol">
-              <Icon name={primaryRecommendation?.type === "revision" ? "clock" : "play"} size={25} />
+            <span className="continue-symbol companion-character">
+              <CharacterAvatar character={companion.id} mood={companionMood} size={112} />
             </span>
           </div>
         </article>
@@ -179,6 +194,42 @@ export function HomePage() {
           <Icon name="arrow-right" size={16} />
         </button>
       </div>
+
+      <section className="companion-panel" aria-labelledby="companion-heading">
+        <button
+          className="companion-stage"
+          type="button"
+          onClick={() => navigate("/tutor")}
+          aria-label={`Ask ${companion.name} in the AI tutor`}
+        >
+          <CharacterAvatar character={companion.id} mood="wave" size={104} />
+          <span>Ask {companion.name} <Icon name="arrow-right" size={14} /></span>
+        </button>
+        <div className="companion-copy">
+          <p className="eyebrow">YOUR STUDY CREW</p>
+          <h2 id="companion-heading">Learn with {companion.name}.</h2>
+          <p>{guideMessage}</p>
+          <button className="companion-sheet-link" type="button" onClick={() => navigate("/characters")}>
+            Meet the crew <Icon name="arrow-right" size={12} />
+          </button>
+        </div>
+        <div className="companion-switcher" role="radiogroup" aria-label="Choose study companion">
+          {CHARACTERS.map((character) => (
+            <button
+              key={character.id}
+              type="button"
+              role="radio"
+              aria-checked={preferences.companion === character.id}
+              className={preferences.companion === character.id ? "active" : ""}
+              onClick={() => setPreferences({ companion: character.id })}
+              aria-label={`${character.name}, ${character.role}`}
+            >
+              <CharacterAvatar character={character.id} mood={preferences.companion === character.id ? "happy" : "idle"} size={48} />
+              <span>{character.name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {recommendations.length > 1 && (
         <section className="recommendation-section" aria-labelledby="recommended-heading">

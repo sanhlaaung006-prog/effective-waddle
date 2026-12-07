@@ -8,6 +8,10 @@ import { EvaluationFeedback, QuestionRenderer } from "../../components/assessmen
 import { useLearningData } from "../learning/LearningDataContext";
 import type { MistakeRecord } from "../learning/engine";
 
+function questionFor(mistake: MistakeRecord) {
+  return mistake.question ?? findQuestion(mistake.questionId);
+}
+
 export function MistakesPage() {
   const navigate = useNavigate();
   const { snapshot, recordAttempt } = useLearningData();
@@ -32,7 +36,7 @@ export function MistakesPage() {
 
   function checkAnswer() {
     if (!active || !response) return;
-    const question = findQuestion(active.questionId);
+    const question = questionFor(active);
     if (!question) return;
     const evaluation = evaluateResponse(question, response);
     setChecked(evaluation);
@@ -82,7 +86,7 @@ export function MistakesPage() {
         <div className="mistake-layout">
           <div className="mistake-list">
             {mistakes.map((mistake) => {
-              const question = findQuestion(mistake.questionId);
+              const question = questionFor(mistake);
               return (
                 <button
                   key={mistake.questionId}
@@ -95,7 +99,7 @@ export function MistakesPage() {
                   </span>
                   <span className="mistake-item-copy">
                     <strong>{question?.prompt ?? "Saved question"}</strong>
-                    <small>{mistake.wrongCount} miss{mistake.wrongCount === 1 ? "" : "es"} · last answer: {mistake.lastAnswer}</small>
+                    <small>{mistake.question?.id.startsWith("generated:") ? "Generated variation · " : ""}{mistake.wrongCount} miss{mistake.wrongCount === 1 ? "" : "es"} · last answer: {mistake.lastAnswer}</small>
                   </span>
                   <Icon name="chevron-right" size={15} />
                 </button>
@@ -106,7 +110,7 @@ export function MistakesPage() {
           <section className="card mistake-practice">
             {active ? (
               (() => {
-                const question = findQuestion(active.questionId);
+                const question = questionFor(active);
                 if (!question) return <p className="muted">This question is no longer available in the current curriculum package.</p>;
                 return (
                   <>
@@ -119,7 +123,7 @@ export function MistakesPage() {
                       disabled={Boolean(checked)}
                       evaluation={checked}
                     />
-                    {checked && <EvaluationFeedback evaluation={checked} question={question} />}
+                    {checked && <EvaluationFeedback evaluation={checked} question={question} showCompanion />}
                     <div className="row-actions">
                       {!checked ? (
                         <button className="btn btn-primary" type="button" onClick={checkAnswer} disabled={!response}>

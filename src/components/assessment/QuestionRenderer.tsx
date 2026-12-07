@@ -2,6 +2,9 @@ import type { AssessmentQuestion, QuestionResponse } from "../../data/curriculum
 import type { EvaluationResult } from "../../lib/assessment/evaluator";
 import { correctAnswerLabel } from "../../lib/assessment/evaluator";
 import { Icon } from "../ui/Icon";
+import { useLearningData } from "../../features/learning/LearningDataContext";
+import { characterFor } from "../../features/characters/character-data";
+import { CharacterAvatar } from "../../features/characters/StudyCharacters";
 
 interface QuestionRendererProps {
   question: AssessmentQuestion;
@@ -190,12 +193,30 @@ export function QuestionRenderer({
   );
 }
 
-export function EvaluationFeedback({ evaluation, question }: { evaluation: EvaluationResult; question: AssessmentQuestion }) {
+export function EvaluationFeedback({
+  evaluation,
+  question,
+  showCompanion = false,
+}: {
+  evaluation: EvaluationResult;
+  question: AssessmentQuestion;
+  showCompanion?: boolean;
+}) {
+  const { preferences } = useLearningData();
+  const companion = characterFor(preferences.companion);
+  const mood = evaluation.correct ? "happy" : evaluation.score > 0 ? "focused" : "thinking";
   return (
-    <div className={`feedback ${evaluation.correct ? "good" : "bad"}`}>
-      <strong>{evaluation.correct ? "Correct" : evaluation.score > 0 ? "Partly correct" : "Not quite"}</strong>
-      <p>{evaluation.feedback}</p>
-      {!evaluation.correct && <p>Correct answer: <strong>{correctAnswerLabel(question)}</strong></p>}
+    <div className={`feedback ${evaluation.correct ? "good" : "bad"} ${showCompanion ? "with-companion" : ""}`}>
+      {showCompanion && (
+        <span className="feedback-character">
+          <CharacterAvatar character={companion.id} mood={mood} size={52} />
+        </span>
+      )}
+      <div className="feedback-copy">
+        <strong>{evaluation.correct ? "Correct" : evaluation.score > 0 ? "Partly correct" : "Not quite"}</strong>
+        <p>{evaluation.feedback}</p>
+        {!evaluation.correct && <p>Correct answer: <strong>{correctAnswerLabel(question)}</strong></p>}
+      </div>
     </div>
   );
 }

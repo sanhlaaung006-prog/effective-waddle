@@ -22,6 +22,7 @@ const ACTIONS: Extract<Result, { kind: "action" }>[] = [
   { id: "action-analytics", kind: "action", title: "View learning analytics", subtitle: "Mastery", icon: "chart", to: "/analytics" },
   { id: "action-tutor", kind: "action", title: "Ask the AI tutor", subtitle: "Tutor", icon: "tutor", to: "/tutor" },
   { id: "action-library", kind: "action", title: "Open your library", subtitle: "Notes", icon: "library", to: "/library" },
+  { id: "action-characters", kind: "action", title: "Meet the study crew", subtitle: "Characters", icon: "users", to: "/characters" },
   { id: "action-settings", kind: "action", title: "Open settings", subtitle: "Preferences", icon: "settings", to: "/settings" },
 ];
 
