@@ -95,6 +95,8 @@ reopened or deleted from the full-screen chat history.
 
 ## Architecture
 
+For the complete implementation-grounded codebase review, module/data-flow maps, capability gaps, extension guidance, and maintenance rules, see **[ARCHITECTURE.md](./ARCHITECTURE.md)**. Update that living reference whenever architecture, schemas, persistence, generation, providers, offline behavior, or verification changes.
+
 ```text
 src/
   app/                    Router, lazy loading, route error isolation and smoke tests
