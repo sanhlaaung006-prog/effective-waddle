@@ -1,0 +1,23 @@
+{
+  "functions": {
+    "api/catalog.ts": { "maxDuration": 60 },
+    "api/mit-rag.ts": { "maxDuration": 60, "memory": 1024 }
+  },
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "headers": [
+    {
+      "source": "/api/catalog",
+      "headers": [
+        { "key": "access-control-allow-origin", "value": "*" },
+        { "key": "access-control-allow-methods", "value": "GET, HEAD, OPTIONS" }
+      ]
+    },
+    {
+      "source": "/api/mit-rag",
+      "headers": [
+        { "key": "access-control-allow-origin", "value": "*" },
+        { "key": "access-control-allow-methods", "value": "GET, HEAD, OPTIONS" }
+      ]
+    }
+  ]
+}

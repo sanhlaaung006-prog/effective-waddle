@@ -1,0 +1,32 @@
+{
+  "name": "OpenStart — Open university learning",
+  "short_name": "OpenStart",
+  "description": "Live open courses from MIT, Harvard, Yale, Stanford and more, with foundation lessons for middle-grade, high-school and returning learners.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#12101b",
+  "theme_color": "#12101b",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/tutortwin-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

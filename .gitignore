@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+# Capacitor native projects are generated (npx cap add android)
+android/
+ios/
+*.log
