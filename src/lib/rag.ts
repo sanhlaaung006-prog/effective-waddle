@@ -19,6 +19,9 @@ export interface Chunk {
   id: string;
   sourceTitle: string;
   text: string;
+  /** Original public page, when the chunk came from a web source. */
+  sourceUrl?: string;
+  provider?: "curriculum" | "notes" | "mit";
 }
 
 export interface ImportedDoc {
@@ -28,6 +31,8 @@ export interface ImportedDoc {
   chunks: string[];
   addedAt: number;
   chars: number;
+  sourceUrl?: string;
+  provider?: "notes" | "mit";
 }
 
 const STOPWORDS = new Set(
@@ -102,7 +107,12 @@ function indexedScores(queryTokens: string[], chunks: Chunk[]): Map<number, numb
   const index = lexicalIndexFor(chunks);
   const scores = new Map<number, number>();
   queryTokens.forEach((queryToken) => {
-    const matchingTerms = index.vocabulary.filter((term) => term.includes(queryToken));
+    const matchingTerms = index.vocabulary.filter((term) =>
+      term.includes(queryToken)
+      // Light suffix matching: "derivatives" should find "derivative" and
+      // "reading" should find "read", without a heavyweight stemmer.
+      || (queryToken.length > 4 && term.length >= 4 && queryToken.startsWith(term) && queryToken.length - term.length <= 3)
+    );
     const weight = queryToken.length > 5 ? 1.4 : 1;
     matchingTerms.forEach((term) => {
       index.postings.get(term)?.forEach((count, chunkIndex) => {
@@ -111,6 +121,36 @@ function indexedScores(queryTokens: string[], chunks: Chunk[]): Map<number, numb
     });
   });
   return scores;
+}
+
+/**
+ * Retrieve with the learner's wording in mind. When they explicitly point at
+ * "this MIT reading" or "my library", search those sources first so a long
+ * prompt full of generic words cannot bury the very page they just opened.
+ */
+export function retrieveForQuestion(
+  question: string,
+  docChunks: Chunk[],
+  k = 4
+): { chunk: Chunk; score: number }[] {
+  const sourceFocused = /\b(mit reading|my library|this (?:reading|passage|page|chapter|text)|source text)\b/i.test(question);
+  if (sourceFocused) {
+    const wantsMit = /\bmit\b/i.test(question);
+    const library = docChunks.filter((chunk) =>
+      wantsMit ? chunk.provider === "mit" : chunk.provider === "mit" || chunk.provider === "notes"
+    );
+    const fallbackLibrary = wantsMit && !library.length
+      ? docChunks.filter((chunk) => chunk.provider === "mit" || chunk.provider === "notes")
+      : library;
+    if (fallbackLibrary.length) {
+      const libraryHits = retrieve(question, fallbackLibrary, k);
+      if (libraryHits.length) return libraryHits;
+      // The learner explicitly named the source. Even if their question uses
+      // different words, that source is still the right context to hand over.
+      return fallbackLibrary.slice(0, k).map((chunk) => ({ chunk, score: 0 }));
+    }
+  }
+  return retrieve(question, docChunks, k);
 }
 
 /** Built-in curriculum as retrievable chunks (always available, offline). */
@@ -154,11 +194,53 @@ export function retrieve(
 
 /* ---------- Offline tutor (works with no API key) ---------- */
 
+const PLAIN_WORDS: Array<[RegExp, string]> = [
+  [/\btangents?\b/i, "A tangent line just touches a curve at one point and shows its direction there."],
+  [/\bsecants?\b/i, "A secant line joins two points on a curve so you can compare their change."],
+  [/\bderivatives?\b/i, "A derivative tells how fast one thing changes when another thing changes."],
+  [/\bintegrals?\b/i, "An integral adds many tiny pieces to find a total, such as area under a curve."],
+  [/\blimits?\b/i, "A limit is the value something gets closer and closer to."],
+  [/\bfunctions?\b/i, "A function is a rule that takes an input and gives one output."],
+  [/\bslopes?\b/i, "Slope means how much a line rises or falls as you move along it."],
+  [/\b(?:matrix|matrices)\b/i, "A matrix is a grid of numbers that can describe a transformation."],
+  [/\beigenvalues?\b/i, "An eigenvalue tells how much a special direction is stretched by a transformation."],
+  [/\b(?:velocity|velocities)\b/i, "Velocity is speed in a particular direction."],
+  [/\bacceleration\b/i, "Acceleration means velocity is changing."],
+  [/\bmomentum\b/i, "Momentum is mass in motion: how hard it is to stop something moving."],
+  [/\batoms?\b/i, "An atom is one of the tiny building blocks of matter."],
+  [/\bmolecules?\b/i, "A molecule is two or more atoms joined together."],
+  [/\bcells?\b/i, "A cell is the small living unit that makes up living things."],
+  [/\bgenes?\b/i, "A gene is a piece of inherited instructions inside a living thing."],
+  [/\benzymes?\b/i, "An enzyme is a molecule that helps a chemical reaction happen."],
+  [/\bacids?\b/i, "An acid is a substance that can donate a proton in a chemical reaction."],
+  [/\bbases?\b/i, "A base is a substance that can accept a proton in a chemical reaction."],
+];
+
+function plainWordHelp(text: string, question = ""): string[] {
+  return PLAIN_WORDS
+    .filter(([pattern]) => pattern.test(text))
+    .sort((a, b) => Number(b[0].test(question)) - Number(a[0].test(question)))
+    .slice(0, 3)
+    .map(([, explanation]) => explanation);
+}
+
+function sourceLabel(chunk: Chunk): string {
+  return `${chunk.sourceTitle}${chunk.sourceUrl ? ` · ${chunk.sourceUrl}` : ""}`;
+}
+
 export function offlineAnswer(
   question: string,
-  docChunks: Chunk[]
-): { answer: string; sources: string[]; usedReasoning: boolean } {
-  const hits = retrieve(question, docChunks, 3);
+  docChunks: Chunk[],
+  caveman = true
+): {
+  answer: string;
+  sources: string[];
+  sourceUrls: string[];
+  references: Array<{ title: string; url?: string }>;
+  usedReasoning: boolean;
+} {
+  const hits = retrieveForQuestion(question, docChunks, 3);
+  const libraryHits = hits.filter((hit) => hit.chunk.provider === "mit" || hit.chunk.provider === "notes");
   const topics = ALL_TOPICS.filter(({ topic }) => {
     const hay = `${topic.title} ${topic.summary} ${topic.keyPoints.join(" ")}`.toLowerCase();
     return tokenize(question).some((t) => hay.includes(t));
@@ -166,39 +248,76 @@ export function offlineAnswer(
 
   if (!hits.length && !topics.length) {
     return {
-      answer:
-        "I couldn't find that in the built-in curriculum or your imported papers yet. Try asking about a topic like \"Pythagoras\", \"fractions\", \"Newton's laws\", \"acids\" or \"main idea\" — or import a past paper in the Library tab and ask me from it.\n\nTip: switch to Free online in Settings for AI explanations on any question — no API key needed.",
+      answer: caveman
+        ? "I don’t have enough of that text in your library yet. Open an MIT reading and add it here, paste some notes, or ask about a chapter like fractions, Newton’s laws or acids. Then I can point to the exact words I used."
+        : "I couldn't find that in the built-in curriculum or your imported papers yet. Try a topic such as Pythagoras, fractions, Newton’s laws or acids, or add MIT reading in the Reader tab.",
       sources: [],
+      sourceUrls: [],
+      references: [],
       usedReasoning: false,
     };
   }
 
   const parts: string[] = [];
-  if (topics.length) {
-    const t = topics[0];
+  let usedHits = hits;
+  if (libraryHits.length) {
+    // A learner's own MIT/library source wins over a coincidental built-in
+    // curriculum keyword. This keeps the answer grounded in the text they read.
+    usedHits = libraryHits;
+    const best = libraryHits[0].chunk;
+    const excerpt = best.text.slice(0, 520);
+    const help = plainWordHelp(libraryHits.map((hit) => hit.chunk.text).join(" "), question);
+    const simpleLead = help[0] ?? "Start with the first sentence below. It carries the main idea.";
     parts.push(
-      `Let's break down **${t.topic.title}** (${t.subject.name}):\n\n${t.topic.summary}\n\nKey points:\n${t.topic.keyPoints.map((p) => `• ${p}`).join("\n")}`
+      caveman
+        ? `I found the part of your reading that matches. Here is the simple version first:\n\n${simpleLead}${help.length > 1 ? `\n${help.slice(1).map((item) => `• ${item}`).join("\n")}` : ""}\n\nNow read the exact words from **${best.sourceTitle}**:\n“${excerpt}${best.text.length > excerpt.length ? "…" : ""}”`
+        : `The most relevant passage from your library is:\n\nFrom **${best.sourceTitle}**:\n“${excerpt}${best.text.length > excerpt.length ? "…" : ""}”${help.length ? `\n\nSmall word help:\n${help.map((item) => `• ${item}`).join("\n")}` : ""}`
+    );
+    parts.push(
+      caveman
+        ? "Say the main idea back in your own words. It does not need to sound fancy. Open the source link below for the full paragraph."
+        : "Use the source link below to verify the passage in its full context."
+    );
+  } else if (topics.length) {
+    const t = topics[0];
+    usedHits = hits;
+    parts.push(caveman
+      ? `Here’s the simple version of **${t.topic.title}**.\n\n${t.topic.summary}\n\nHold onto these ideas:\n${t.topic.keyPoints.map((p) => `• ${p}`).join("\n")}`
+      : `Let's break down **${t.topic.title}** (${t.subject.name}):\n\n${t.topic.summary}\n\nKey points:\n${t.topic.keyPoints.map((p) => `• ${p}`).join("\n")}`
     );
     if (t.topic.formulas.length)
       parts.push(`Formulas to remember:\n${t.topic.formulas.map((f) => `• ${f}`).join("\n")}`);
     parts.push(
       `Worked example — ${t.topic.example.question}\n${t.topic.example.working.join("\n")}\nAnswer: **${t.topic.example.answer}**`
     );
-    parts.push(
-      `Now you try: head to the Quiz tab and pick “${t.topic.title}” — or ask me a follow-up like “explain ${t.topic.title} with another example”.`
+    parts.push(caveman
+      ? "Now try to say that idea back in your own words. If it still feels foggy, ask me for another example — no need to start over."
+      : "Ask a follow-up for another example, or open the related chapter for the full explanation."
     );
   } else {
     parts.push(
-      `From your materials, the most relevant part is:\n\n${hits.map((h) => `“${h.chunk.text.slice(0, 420)}${h.chunk.text.length > 420 ? "…" : ""}”`).join("\n\n")}`
+      `${caveman ? "I found this in your reading:" : "From your materials, the most relevant part is:"}\n\n${hits.map((h) => `“${h.chunk.text.slice(0, 520)}${h.chunk.text.length > 520 ? "…" : ""}”`).join("\n\n")}`
     );
     parts.push(
-      "Try rephrasing with the exact topic words (e.g. “forces”, “percentages”, “inference”), or switch to Free online in Settings for full AI explanations."
+      "Ask me to explain one sentence from that passage, or switch to Free online for a fuller plain-language explanation."
     );
   }
 
+  const uniqueReferences = new Map<string, { title: string; url?: string }>();
+  for (const hit of usedHits) {
+    const key = `${hit.chunk.sourceTitle}|${hit.chunk.sourceUrl ?? ""}`;
+    if (!uniqueReferences.has(key)) {
+      uniqueReferences.set(key, {
+        title: hit.chunk.sourceTitle,
+        ...(hit.chunk.sourceUrl ? { url: hit.chunk.sourceUrl } : {}),
+      });
+    }
+  }
   return {
     answer: parts.join("\n\n"),
-    sources: hits.map((h) => h.chunk.sourceTitle),
+    sources: [...new Set(usedHits.map((h) => h.chunk.sourceTitle))],
+    sourceUrls: [...new Set(usedHits.map((h) => h.chunk.sourceUrl).filter((url): url is string => Boolean(url)))],
+    references: [...uniqueReferences.values()],
     usedReasoning: false,
   };
 }

@@ -7,11 +7,10 @@ import { sessionPreview, type ChatSession } from "./chat-history";
 import { useTutorSession } from "./TutorSessionContext";
 
 const QUICK_PROMPTS = [
-  "Explain Pythagoras simply",
-  "Help with percentage change",
-  "Quiz me on fractions",
-  "Acids vs alkalis",
-  "Explain Newton’s second law",
+  "Explain a hard paragraph simply",
+  "Explain derivatives with an everyday example",
+  "What does this MIT reading mean?",
+  "Help me understand this without jargon",
 ];
 
 function historyGroup(session: ChatSession): string {
@@ -111,7 +110,7 @@ export function TutorPage() {
       : "PRIVATE";
 
   return (
-    <section className={`tutor-fullscreen ${historyOpen ? "history-open" : ""}`} aria-label="OpenStart AI tutor">
+    <section className={`tutor-fullscreen ${historyOpen ? "history-open" : ""}`} aria-label="Caveman AI tutor">
       <header className="chat-topbar">
         <div className="chat-topbar-left">
           <button
@@ -137,8 +136,8 @@ export function TutorPage() {
           </button>
           <div className="chat-brand-mark"><Icon name="tutor" size={19} /></div>
           <div className="chat-brand-copy">
-            <strong>AI tutor</strong>
-            <span>Course-aware study support</span>
+            <strong>Caveman</strong>
+            <span>Plain-language reading tutor</span>
           </div>
         </div>
 
@@ -238,7 +237,7 @@ export function TutorPage() {
 
         <main className="chat-main">
           <div className="chat-main-status">
-            <span>Course-aware tutoring</span>
+            <span>Reading-aware tutoring</span>
             <span>{loading ? (streaming ? "WRITING" : "THINKING") : "READY"}</span>
           </div>
 
@@ -254,9 +253,9 @@ export function TutorPage() {
                 <div className="chat-empty-code" aria-hidden="true">
                   <span>[</span><Icon name="tutor" size={27} /><span>]</span>
                 </div>
-                <p className="chat-empty-kicker">AI TUTOR</p>
-                <h1>What do you want to<br />understand?</h1>
-                <p>Ask about a foundation lesson or an open university course. You’ll get a clear explanation and a way to check your understanding.</p>
+                <p className="chat-empty-kicker">CAVEMAN · PLAIN-LANGUAGE TUTOR</p>
+                <h1>What feels<br />hard to read?</h1>
+                <p>Bring a paragraph from MIT, a foundation chapter, or a problem you are stuck on. I’ll use simple words, an everyday picture, and the source text.</p>
                 <div className="chat-prompt-grid">
                   {QUICK_PROMPTS.slice(0, 4).map((prompt, index) => (
                     <button key={prompt} type="button" onClick={() => void sendMessage(prompt)}>
@@ -281,6 +280,29 @@ export function TutorPage() {
                           {message.content.split("\n").map((line, index) => <p key={index}>{line || "\u00A0"}</p>)}
                           {streaming && message.id === "streaming" && <span className="stream-caret" aria-hidden="true" />}
                         </div>
+                        {message.role === "assistant" && Boolean(message.references?.length || message.sourceLinks?.length) && (
+                          <div className="answer-sources" aria-label="Sources used in this answer">
+                            <span>Sources used</span>
+                            <div>
+                              {(message.references?.length
+                                ? message.references
+                                : (message.sourceLinks ?? []).map((url, index) => ({
+                                    title: message.sources?.[index] ?? `Source ${index + 1}`,
+                                    url,
+                                  }))
+                              ).slice(0, 4).map((reference, index) => (
+                                reference.url ? (
+                                  <a key={`${reference.url}-${index}`} href={reference.url} target="_blank" rel="noreferrer">
+                                    <Icon name="arrow-up" size={11} />
+                                    <span>{reference.title}</span>
+                                  </a>
+                                ) : (
+                                  <span key={`${reference.title}-${index}`}>{reference.title}</span>
+                                )
+                              ))}
+                            </div>
+                          </div>
+                        )}
                         {message.warning && <p className="msg-warning">{message.warning}</p>}
                         {message.steps && message.steps.length > 0 && (
                           <details className="steps">
@@ -291,6 +313,15 @@ export function TutorPage() {
                               {message.steps.map((step, index) => <li key={index}>{step}</li>)}
                               {message.sources && message.sources.length > 0 && (
                                 <li>Sources: {message.sources.slice(0, 3).join(" · ")}</li>
+                              )}
+                              {message.sourceLinks && message.sourceLinks.length > 0 && (
+                                <li className="source-link-list">
+                                  {message.sourceLinks.slice(0, 4).map((url, sourceIndex) => (
+                                    <a key={url} href={url} target="_blank" rel="noreferrer">
+                                      Open source {sourceIndex + 1}
+                                    </a>
+                                  ))}
+                                </li>
                               )}
                             </ol>
                           </details>

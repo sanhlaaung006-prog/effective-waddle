@@ -17,7 +17,8 @@ type Result =
 const ACTIONS: Extract<Result, { kind: "action" }>[] = [
   { id: "action-discover", kind: "action", title: "Discover open courses", subtitle: "MIT, Harvard, Yale, Stanford", icon: "globe", to: "/discover" },
   { id: "action-path", kind: "action", title: "Open my learning path", subtitle: "Saved courses", icon: "bookmark", to: "/my-path" },
-  { id: "action-learn", kind: "action", title: "Build foundation skills", subtitle: "Interactive lessons", icon: "book", to: "/learn" },
+  { id: "action-read", kind: "action", title: "Read MIT OpenCourseWare", subtitle: "Long-form university text", icon: "book", to: "/read" },
+  { id: "action-learn", kind: "action", title: "Read foundation textbooks", subtitle: "Long-form guided reading", icon: "library", to: "/learn" },
   { id: "action-sources", kind: "action", title: "Check live source status", subtitle: "Open data", icon: "globe", to: "/sources" },
   { id: "action-tutor", kind: "action", title: "Ask the AI tutor", subtitle: "Study support", icon: "tutor", to: "/tutor" },
   { id: "action-library", kind: "action", title: "Open your library", subtitle: "Notes and documents", icon: "library", to: "/library" },
@@ -45,7 +46,7 @@ export function CommandMenu({ open, onClose }: CommandMenuProps) {
         id: `topic-${topic.id}`,
         kind: "topic" as const,
         title: topic.title,
-        subtitle: `${subject.name} · Foundation lesson`,
+        subtitle: `${subject.name} · Reading chapter`,
         icon: subject.icon,
         to: `/learn/${topic.id}`,
       }));
@@ -121,7 +122,7 @@ export function CommandMenu({ open, onClose }: CommandMenuProps) {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search courses, lessons or jump to a screen…"
+          placeholder="Search readings or jump to a screen…"
           aria-label="Search topics and screens"
           aria-controls="command-results"
           aria-activedescendant={results[activeIndex] ? `command-${results[activeIndex].id}` : undefined}
@@ -133,7 +134,7 @@ export function CommandMenu({ open, onClose }: CommandMenuProps) {
         {results.length === 0 ? (
           <div className="command-empty">
             <strong>No matches</strong>
-            <span>Try “Python”, “biology” or “foundations”.</span>
+            <span>Try “calculus”, “Python” or “reading”.</span>
           </div>
         ) : (
           results.map((result, index) => (

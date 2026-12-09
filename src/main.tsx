@@ -15,6 +15,7 @@ import "./styles.css";
 import "./learning.css";
 import "./futuristic.css";
 import "./openstart.css";
+import "./reader.css";
 import { registerServiceWorker } from "./lib/pwa";
 
 registerServiceWorker();

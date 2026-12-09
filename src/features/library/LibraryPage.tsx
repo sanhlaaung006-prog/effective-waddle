@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { retrieve } from "../../lib/rag";
@@ -42,9 +43,10 @@ export function LibraryPage() {
   return (
     <section className="page">
       <PageHeader
-        eyebrow="YOUR NOTES"
-        title="A library that helps you learn"
-        description="Add papers or notes. The tutor can use them when answering your questions."
+        eyebrow="YOUR RAG LIBRARY"
+        title="Reading Caveman can use"
+        description="MIT pages and your notes are split into overlapping chunks on this device. Caveman retrieves the relevant pieces and shows the source, instead of answering from a black box."
+        action={<Link className="btn btn-secondary" to="/read">Read MIT text <Icon name="arrow-right" size={15} /></Link>}
       />
 
       <div className="library-grid">
@@ -133,6 +135,11 @@ export function LibraryPage() {
                   <article key={hit.chunk.id} className="retrieval-item">
                     <strong>{hit.chunk.sourceTitle}</strong>
                     <p>{hit.chunk.text.slice(0, 260)}{hit.chunk.text.length > 260 ? "…" : ""}</p>
+                    {hit.chunk.sourceUrl && (
+                      <a className="text-link" href={hit.chunk.sourceUrl} target="_blank" rel="noreferrer">
+                        Open original source <Icon name="arrow-up" size={13} />
+                      </a>
+                    )}
                   </article>
                 ))
               )}
@@ -154,7 +161,7 @@ export function LibraryPage() {
           <div className="empty-state card compact">
             <Icon name="book" size={24} />
             <h3>Your library is ready when you are</h3>
-            <p>Add notes above and they will become available to the tutor.</p>
+            <p>Read an MIT page or index six readings for Caveman. You can also add notes above.</p>
           </div>
         ) : (
           <div className="document-list">
@@ -163,7 +170,12 @@ export function LibraryPage() {
                 <span className="document-icon"><Icon name="file" size={18} /></span>
                 <span className="document-copy">
                   <strong>{doc.title}</strong>
-                  <small>{new Date(doc.addedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</small>
+                  <small>
+                    {doc.provider === "mit" ? "MIT OpenCourseWare" : "Your notes"} · {doc.chunks.length} retrieval chunks · {new Date(doc.addedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                  </small>
+                  {doc.sourceUrl && (
+                    <a href={doc.sourceUrl} target="_blank" rel="noreferrer">Open original source</a>
+                  )}
                 </span>
                 <button className="icon-button danger" type="button" onClick={() => removeDocument(doc.id)} aria-label={`Remove ${doc.title}`}>
                   <Icon name="trash" size={16} />

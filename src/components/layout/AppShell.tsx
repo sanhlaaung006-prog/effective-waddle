@@ -131,7 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="command-trigger"
                 type="button"
                 onClick={() => setCommandOpen(true)}
-                aria-label="Search courses, lessons and screens"
+                aria-label="Search readings, courses and screens"
                 aria-keyshortcuts="Meta+K Control+K"
               >
                 <Icon name="search" size={15} />
@@ -151,10 +151,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="btn btn-small btn-secondary ai-launch"
                 type="button"
                 onClick={() => navigate("/tutor")}
-                aria-label="Open AI tutor"
+                aria-label="Open Caveman tutor"
               >
                 <Icon name="tutor" size={15} />
-                <span>Ask tutor</span>
+                <span>Ask Caveman</span>
               </button>
               <span className={`mobile-connection ${online ? "online" : ""}`} title={online ? "Online" : "Offline"}>
                 <span className="status-dot" aria-hidden="true" />
@@ -167,7 +167,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           id="main-content"
           className={immersive ? "main-immersive" : lessonFocus ? "main-lesson-focus" : "main"}
         >
-          <div className="route-stage" key={location.key}>{children}</div>
+          <div className="route-stage" key={location.pathname}>{children}</div>
         </main>
       </div>
 

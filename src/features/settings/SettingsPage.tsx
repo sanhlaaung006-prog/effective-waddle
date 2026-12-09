@@ -211,6 +211,18 @@ export function SettingsPage() {
           <label className="switch-row">
             <input
               type="checkbox"
+              checked={settings.cavemanMode}
+              onChange={(event) => setSettings((current) => ({ ...current, cavemanMode: event.target.checked }))}
+            />
+            <span>
+              <strong>Caveman explanations</strong>
+              <small>Short words, natural language and everyday examples. Turn off for standard academic phrasing.</small>
+            </span>
+          </label>
+
+          <label className="switch-row">
+            <input
+              type="checkbox"
               checked={settings.deepMode}
               onChange={(event) => setSettings((current) => ({ ...current, deepMode: event.target.checked }))}
             />

@@ -1,12 +1,16 @@
 async function handleCatalog(request: Request): Promise<Response> {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: { allow: "GET, HEAD, OPTIONS" } });
+  }
   if (request.method !== "GET" && request.method !== "HEAD") {
     return Response.json({ error: "Method not allowed" }, { status: 405, headers: { allow: "GET, HEAD" } });
   }
   try {
     const url = new URL(request.url);
     const force = url.searchParams.get("refresh") === "1";
-    // Lazy loading keeps a module/startup failure inside this JSON boundary
-    // instead of turning the endpoint into an opaque platform HTML error.
+    // Keep module-load failures inside this JSON boundary. A missing runtime
+    // dependency or a bundler problem should be diagnosable, not an opaque
+    // platform HTML 500 page.
     const { getCatalog } = await import("../server/catalog");
     const payload = await getCatalog(force);
     return Response.json(payload, {

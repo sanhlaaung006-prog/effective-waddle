@@ -46,8 +46,8 @@ function renderRoute(path: string, route: string, element: React.ReactNode): str
 describe("page rendering smoke tests", () => {
   it("renders the discovery home and subject catalogue", () => {
     const html = renderRoute("/", "/", <HomePage />);
-    expect(html).toContain("Big ideas.");
-    expect(html).toContain("No enrolment required.");
+    expect(html).toContain("Read deeply.");
+    expect(html).toContain("Understand simply.");
   });
 
   it("renders live discovery, saved path and source transparency pages", () => {
@@ -58,15 +58,15 @@ describe("page rendering smoke tests", () => {
     expect(course).toContain("Finding that course…");
   });
 
-  it("renders an interactive path, lesson mission and question runner", () => {
+  it("renders long-form textbooks, chapter reading and optional practice", () => {
     const path = renderRoute("/learn/subject/ged-maths", "/learn/subject/:subjectId", <LearnPage />);
-    expect(path).toContain("FOUNDATION PATH");
-    expect(path).toContain("START");
-    expect(path).toContain("path-node");
+    expect(path).toContain("CHAPTERS");
+    expect(path).toContain("Start reading");
+    expect(path).toContain("chapter-list");
     const lesson = renderRoute("/learn/g-fractions", "/learn/:topicId", <LearnPage />);
-    expect(lesson).toContain("AUTHORED PERFORMANCE");
-    expect(lesson).toContain("Discover");
-    expect(lesson).toContain("Let’s go");
+    expect(lesson).toContain("Long-form reading");
+    expect(lesson).toContain("Ask Caveman");
+    expect(lesson).toContain("Core ideas");
     const quiz = renderRoute("/quiz/g-fractions", "/quiz/:topicId", <QuizPage />);
     expect(quiz).toContain("quiz-question");
   });

@@ -7,6 +7,7 @@ import { SyncPill } from "../../components/openstart/CatalogBits";
 import { LEARNER_STAGES, courseMatchesStage, type LearnerStage, type Readiness } from "../../lib/open-course";
 import { useLiveCatalog } from "../catalog/useLiveCatalog";
 import { useLearningPath } from "../path/LearningPathContext";
+import { MIT_READER_COURSES } from "../../lib/mit-reader-courses";
 
 const FOUNDATIONS: Array<{
   title: string;
@@ -18,35 +19,35 @@ const FOUNDATIONS: Array<{
 }> = [
   {
     title: "Math that makes sense",
-    detail: "Number, algebra, geometry and data — one short interactive challenge at a time.",
+    detail: "Number, algebra, geometry and data, written as full chapters with worked examples.",
     to: "/learn/subject/ged-maths",
     icon: "math",
     tone: "pink",
-    level: "Start here",
+    level: "Read now",
   },
   {
     title: "Reading & reasoning",
-    detail: "Main ideas, evidence, inference and clear arguments without exam-speak.",
+    detail: "Main ideas, evidence, inference and clear arguments in long-form reading.",
     to: "/learn/subject/ged-rla",
     icon: "language",
     tone: "yellow",
-    level: "Start here",
+    level: "Read now",
   },
   {
     title: "Science foundations",
-    detail: "Investigate cells, forces, energy and experiments before university-level science.",
+    detail: "Cells, forces, energy and experiments explained as complete chapters.",
     to: "/learn/subject/ged-science",
     icon: "science",
     tone: "cyan",
-    level: "Build confidence",
+    level: "Full chapter",
   },
   {
     title: "Computer science",
-    detail: "Think computationally and write your first programs before trying CS50 or MIT.",
+    detail: "Logic, algorithms and programming, from first idea to worked code.",
     to: "/learn/subject/igcse-cs",
     icon: "cs",
     tone: "purple",
-    level: "No experience needed",
+    level: "Beginner text",
   },
 ];
 
@@ -75,17 +76,18 @@ export function HomePage() {
       <div className="openstart-hero">
         <div className="hero-copy">
           <p className="eyebrow">FOR MIDDLE-GRADE, HIGH-SCHOOL & RETURNING LEARNERS</p>
-          <h1>Big ideas.<br /><span>No enrolment required.</span></h1>
+          <h1>Read deeply.<br /><span>Understand simply.</span></h1>
           <p className="hero-lede">
-            Start again without starting from zero. OpenStart brings free learning from MIT, Harvard,
-            Yale, Stanford and beyond into one path — with foundations for the days school didn’t cover.
+            OpenStart turns MIT OpenCourseWare and foundation subjects into long-form reading.
+            No missions, no streak and no quiz gate — just the text, with Caveman ready to explain
+            any hard passage in plain language.
           </p>
           <div className="hero-actions">
-            <button className="btn btn-primary" type="button" onClick={() => navigate("/discover")}>
-              Explore free courses <Icon name="arrow-right" size={16} />
+            <button className="btn btn-primary" type="button" onClick={() => navigate("/read")}>
+              Read MIT course text <Icon name="arrow-right" size={16} />
             </button>
             <button className="btn btn-secondary" type="button" onClick={() => navigate("/learn")}>
-              Build my foundations
+              Open the reading room
             </button>
           </div>
           <div className="hero-sync-row">
@@ -102,15 +104,15 @@ export function HomePage() {
           <ol>
             <li>
               <span className="route-number">01</span>
-              <div><strong>Find your level</strong><span>Middle school, high school or a fresh start.</span></div>
+              <div><strong>Choose a text</strong><span>MIT course pages, notes and full foundation chapters.</span></div>
             </li>
             <li>
               <span className="route-number">02</span>
-              <div><strong>Build the bridge</strong><span>Short foundation lessons fill the gaps first.</span></div>
+              <div><strong>Read without interruption</strong><span>Long pages, useful contents and adjustable type.</span></div>
             </li>
             <li>
               <span className="route-number">03</span>
-              <div><strong>Learn from the source</strong><span>Open real university materials, free at the provider.</span></div>
+              <div><strong>Ask Caveman</strong><span>Highlight a passage and hear the idea in plain language.</span></div>
             </li>
           </ol>
           <div className="route-map-foot">
@@ -119,6 +121,29 @@ export function HomePage() {
           </div>
         </aside>
       </div>
+
+      <section className="home-section reading-shelf-home" aria-labelledby="mit-shelf-heading">
+        <div className="section-heading-row">
+          <div>
+            <p className="eyebrow">START WITH A FULL TEXT</p>
+            <h2 id="mit-shelf-heading">MIT reading, page by page</h2>
+          </div>
+          <Link className="text-link" to="/read">Open the MIT reader <Icon name="arrow-right" size={14} /></Link>
+        </div>
+        <div className="reading-course-list">
+          {MIT_READER_COURSES.map((course, index) => (
+            <Link key={course.url} className="reading-course-row" to={`/read?course=${encodeURIComponent(course.url)}`}>
+              <span className="reading-course-number">{String(index + 1).padStart(2, "0")}</span>
+              <span className="reading-course-copy">
+                <small>{course.subject} · MIT OpenCourseWare Scholar</small>
+                <strong>{course.title}</strong>
+                <span>{course.description}</span>
+              </span>
+              <span className="reading-course-action">Read <Icon name="arrow-right" size={15} /></span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <section className="stage-section" aria-labelledby="stage-heading">
         <div className="section-heading-row">
@@ -161,7 +186,7 @@ export function HomePage() {
         {status === "error" && !payload && (
           <div className="empty-state card">
             <h3>The live catalogue is taking a breather</h3>
-            <p>Foundation lessons still work offline. You can also try the university sync again.</p>
+            <p>The reading room still works offline. You can also try the university sync again.</p>
             <Link className="btn btn-primary" to="/sources">Check source status</Link>
           </div>
         )}
@@ -170,10 +195,10 @@ export function HomePage() {
       <section className="home-section" aria-labelledby="foundations-heading">
         <div className="section-heading-row">
           <div>
-            <p className="eyebrow">THE BRIDGE</p>
-            <h2 id="foundations-heading">Build the skills university pages assume</h2>
+            <p className="eyebrow">THE READING ROOM</p>
+            <h2 id="foundations-heading">Read the foundations properly</h2>
           </div>
-          <Link className="text-link" to="/learn">All foundation paths <Icon name="arrow-right" size={14} /></Link>
+          <Link className="text-link" to="/learn">All textbooks <Icon name="arrow-right" size={14} /></Link>
         </div>
         <div className="foundation-grid">
           {FOUNDATIONS.map((foundation) => (
@@ -182,7 +207,7 @@ export function HomePage() {
               <span className="foundation-level">{foundation.level}</span>
               <strong>{foundation.title}</strong>
               <span>{foundation.detail}</span>
-              <span className="foundation-cta">Start learning <Icon name="arrow-right" size={14} /></span>
+              <span className="foundation-cta">Read chapters <Icon name="arrow-right" size={14} /></span>
             </Link>
           ))}
         </div>

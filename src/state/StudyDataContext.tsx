@@ -25,7 +25,14 @@ interface StudyDataContextValue {
   setSettings: Dispatch<SetStateAction<AiSettings>>;
   toggleTopic: (topicId: string) => void;
   recordQuiz: (topicId: string, percent: number) => void;
-  addDocument: (title: string, text: string) => ImportedDoc | null;
+  addDocument: (
+    title: string,
+    text: string,
+    meta?: { sourceUrl?: string; provider?: "notes" | "mit"; quiet?: boolean }
+  ) => ImportedDoc | null;
+  addDocuments: (
+    entries: Array<{ title: string; text: string; sourceUrl?: string; provider?: "notes" | "mit" }>
+  ) => ImportedDoc[];
   removeDocument: (id: string) => void;
   clearStudyData: () => void;
 }
@@ -66,6 +73,8 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
         id: `${doc.id}-${index}`,
         sourceTitle: doc.title,
         text,
+        sourceUrl: doc.sourceUrl,
+        provider: doc.provider ?? "notes",
       }))
     );
     return [...curriculumChunks(), ...fromDocs];
@@ -88,22 +97,62 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
     notify(percent === 100 ? "Perfect score — result saved." : `Quiz result saved — ${percent}%.`);
   }
 
-  function addDocument(title: string, text: string): ImportedDoc | null {
+  function createDocument(
+    title: string,
+    text: string,
+    meta?: { sourceUrl?: string; provider?: "notes" | "mit" }
+  ): ImportedDoc | null {
     const clean = text.trim();
     if (!clean) return null;
     // Keep chunking in one place so future imports (PDF/OCR/cloud) use the same pipeline.
     const chunks = chunkText(clean);
-    const doc: ImportedDoc = {
+    return {
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       title: title.trim() || "Untitled paper",
       text: clean,
       chunks,
       addedAt: Date.now(),
       chars: clean.length,
+      sourceUrl: meta?.sourceUrl,
+      provider: meta?.provider ?? "notes",
     };
-    setDocs((current) => [...current, doc]);
-    notify(`“${doc.title}” added to your library.`);
+  }
+
+  function mergeDocuments(current: ImportedDoc[], incoming: ImportedDoc[]): ImportedDoc[] {
+    const next = [...current];
+    for (const doc of incoming) {
+      const existingIndex = doc.sourceUrl
+        ? next.findIndex((item) => item.provider === doc.provider && item.sourceUrl === doc.sourceUrl)
+        : -1;
+      if (existingIndex >= 0) {
+        next[existingIndex] = { ...doc, id: next[existingIndex].id, addedAt: next[existingIndex].addedAt };
+      } else {
+        next.push(doc);
+      }
+    }
+    return next;
+  }
+
+  function addDocument(
+    title: string,
+    text: string,
+    meta?: { sourceUrl?: string; provider?: "notes" | "mit"; quiet?: boolean }
+  ): ImportedDoc | null {
+    const doc = createDocument(title, text, meta);
+    if (!doc) return null;
+    setDocs((current) => mergeDocuments(current, [doc]));
+    if (!meta?.quiet) notify(`“${doc.title}” added to your library.`);
     return doc;
+  }
+
+  function addDocuments(
+    entries: Array<{ title: string; text: string; sourceUrl?: string; provider?: "notes" | "mit" }>
+  ): ImportedDoc[] {
+    const documents = entries
+      .map((entry) => createDocument(entry.title, entry.text, entry))
+      .filter((doc): doc is ImportedDoc => Boolean(doc));
+    if (documents.length) setDocs((current) => mergeDocuments(current, documents));
+    return documents;
   }
 
   function removeDocument(id: string) {
@@ -150,6 +199,7 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
     toggleTopic,
     recordQuiz,
     addDocument,
+    addDocuments,
     removeDocument,
     clearStudyData,
   };

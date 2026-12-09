@@ -1,3 +1,8 @@
+export interface ChatReference {
+  title: string;
+  url?: string;
+}
+
 export interface ChatMsg {
   id: string;
   role: "user" | "assistant";
@@ -5,6 +10,8 @@ export interface ChatMsg {
   steps?: string[];
   layersUsed?: 0 | 1 | 2;
   sources?: string[];
+  sourceLinks?: string[];
+  references?: ChatReference[];
   label?: string;
   warning?: string;
 }
@@ -58,6 +65,28 @@ export function sessionPreview(session: ChatSession): string {
   return clean.length > 74 ? `${clean.slice(0, 71).trimEnd()}…` : clean;
 }
 
+function httpsUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeReferences(value: unknown): ChatReference[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const references = value.flatMap((item): ChatReference[] => {
+    if (!item || typeof item !== "object") return [];
+    const raw = item as { title?: unknown; url?: unknown };
+    if (typeof raw.title !== "string" || !raw.title.trim()) return [];
+    const url = httpsUrl(raw.url);
+    return [{ title: raw.title.slice(0, 320), ...(url ? { url } : {}) }];
+  });
+  return references.length ? references.slice(0, 12) : undefined;
+}
+
 function normalizeMessage(value: unknown): ChatMsg | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Partial<ChatMsg>;
@@ -69,6 +98,10 @@ function normalizeMessage(value: unknown): ChatMsg | null {
     ...(Array.isArray(raw.steps) ? { steps: raw.steps.filter((step): step is string => typeof step === "string") } : {}),
     ...(raw.layersUsed === 0 || raw.layersUsed === 1 || raw.layersUsed === 2 ? { layersUsed: raw.layersUsed } : {}),
     ...(Array.isArray(raw.sources) ? { sources: raw.sources.filter((source): source is string => typeof source === "string") } : {}),
+    ...(Array.isArray(raw.sourceLinks)
+      ? { sourceLinks: raw.sourceLinks.map(httpsUrl).filter((source): source is string => Boolean(source)).slice(0, 12) }
+      : {}),
+    ...(normalizeReferences(raw.references) ? { references: normalizeReferences(raw.references) } : {}),
     ...(typeof raw.label === "string" ? { label: raw.label } : {}),
     ...(typeof raw.warning === "string" ? { warning: raw.warning } : {}),
   };

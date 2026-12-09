@@ -5,6 +5,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 
 const HomePage = lazy(() => import("../features/home/HomePage").then((module) => ({ default: module.HomePage })));
 const DiscoverPage = lazy(() => import("../features/catalog/DiscoverPage").then((module) => ({ default: module.DiscoverPage })));
+const MitReaderPage = lazy(() => import("../features/reader/MitReaderPage").then((module) => ({ default: module.MitReaderPage })));
 const CoursePage = lazy(() => import("../features/catalog/CoursePage").then((module) => ({ default: module.CoursePage })));
 const PathPage = lazy(() => import("../features/path/PathPage").then((module) => ({ default: module.PathPage })));
 const SourcesPage = lazy(() => import("../features/sources/SourcesPage").then((module) => ({ default: module.SourcesPage })));
@@ -39,6 +40,7 @@ function AppRoutes() {
           <Routes location={location}>
             <Route path="/" element={<HomePage />} />
             <Route path="/discover" element={<DiscoverPage />} />
+            <Route path="/read" element={<MitReaderPage />} />
             <Route path="/course/:courseId" element={<CoursePage />} />
             <Route path="/my-path" element={<PathPage />} />
             <Route path="/learn" element={<LearnPage />} />

@@ -5,7 +5,9 @@
 > `README.md` is the current product and source overview. The learning-engine details below remain
 > as implementation history and reference. The deployed architecture is no longer static-only:
 > `api/catalog.ts` runs the server-side catalogue aggregator and `server/` contains the MIT, Harvard,
-> Yale and Stanford adapters. Foundation progress stays local-first.
+> Yale and Stanford adapters. The reading pivot adds `/read`, `api/mit-rag.ts`, MIT HTML/PDF ingestion,
+> a source-attributed on-device RAG library and Caveman plain-language tutoring. Foundation chapters
+> and learner progress stay local-first.
 
 > **Purpose:** durable, implementation-grounded project memory. Use this document to understand what exists, how data moves, where to make changes, and which capabilities are still incomplete. It is intentionally more detailed than the user-facing `README.md`.
 >

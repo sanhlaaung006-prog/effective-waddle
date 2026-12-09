@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { offlineAnswer, retrieve } from "../../lib/rag";
+import { offlineAnswer, retrieveForQuestion } from "../../lib/rag";
 import { useStudyData } from "../../state/StudyDataContext";
 import {
   CHAT_HISTORY_KEY,
@@ -40,7 +40,7 @@ const WELCOME: ChatMsg = {
   id: "welcome",
   role: "assistant",
   content:
-    "Hi — I'm OpenStart. Ask about a foundation lesson, a saved university course, or anything you want to understand.\n\nI can use your curriculum and imported notes as context. Choose Free online, Offline, or your own provider in Settings.",
+    "I’m Caveman. Bring me a hard paragraph from MIT, a foundation chapter, or anything you want to understand.\n\nI’ll explain it in plain, natural language and point back to the text I used. You can read first — no missions and no score.",
   layersUsed: 0,
 };
 
@@ -112,14 +112,14 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
       setStreaming(null);
       setLoading(true);
       setElapsedSeconds(0);
-      setProgress(["Searching your curriculum and library."]);
+      setProgress(["Searching your MIT reading and library."]);
 
       try {
-        const hits = retrieve(question, allChunks, 4).map((result) => result.chunk);
+        const hits = retrieveForQuestion(question, allChunks, 4).map((result) => result.chunk);
         let result: TutorResult;
 
         if (!online) {
-          const offline = offlineAnswer(question, allChunks);
+          const offline = offlineAnswer(question, allChunks, settings.cavemanMode);
           setProgress(["Searching your curriculum and library.", "The on-device tutor is preparing an answer."]);
           result = {
             answer: offline.answer,
@@ -131,6 +131,8 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
             ],
             layersUsed: 0,
             sources: offline.sources,
+            sourceLinks: offline.sourceUrls,
+            references: offline.references,
           };
           resultForStream = result;
           await new Promise((resolve) => window.setTimeout(resolve, 420));
@@ -160,8 +162,10 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
                 steps: resultForStream?.steps,
                 layersUsed: resultForStream?.layersUsed,
                 sources: resultForStream?.sources,
+                sourceLinks: resultForStream?.sourceLinks,
+                references: resultForStream?.references,
                 warning: resultForStream?.warning,
-                label: "OpenStart · responding",
+                label: "Caveman · responding",
               },
             });
           },
@@ -176,13 +180,15 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
           steps: result.steps,
           layersUsed: result.layersUsed,
           sources: result.sources,
+          sourceLinks: result.sourceLinks,
+          references: result.references,
           warning: result.warning,
           label:
             result.layersUsed === 2
-              ? `2 layers · ${result.fastModel} → ${result.reasoningModel}`
+              ? `Caveman · 2 passes`
               : result.layersUsed === 1
-                ? `Layer 1 · ${result.fastModel}`
-                : "Offline tutor",
+                ? `Caveman · ${result.fastModel}`
+                : "Caveman · offline",
         });
       } catch (error) {
         if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
@@ -196,6 +202,8 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
                   steps: resultForStream?.steps,
                   layersUsed: resultForStream?.layersUsed,
                   sources: resultForStream?.sources,
+                  sourceLinks: resultForStream?.sourceLinks,
+                  references: resultForStream?.references,
                   warning: "Response stopped before completion.",
                   label: "Stopped",
                 }
@@ -210,7 +218,7 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        const offline = offlineAnswer(question, allChunks);
+        const offline = offlineAnswer(question, allChunks, settings.cavemanMode);
         appendMessage(sessionId, {
           id: chatId(),
           role: "assistant",
@@ -218,7 +226,9 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
           steps: ["The online provider did not respond, so the local knowledge base answered instead."],
           layersUsed: 0,
           sources: offline.sources,
-          label: "Offline fallback",
+          sourceLinks: offline.sourceUrls,
+          references: offline.references,
+          label: "Caveman · offline fallback",
           warning: `Online request failed: ${friendlyProviderError(error)}`,
         });
       } finally {

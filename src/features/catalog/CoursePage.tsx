@@ -15,7 +15,7 @@ function foundationFor(subject: string): { to: string; title: string; detail: st
     return { to: "/learn/subject/igcse-cs", title: "Computer science foundations", detail: "Build computational thinking and programming confidence before a university course." };
   }
   if (subject === "Science") {
-    return { to: "/learn/subject/ged-science", title: "Science foundations", detail: "Revisit core scientific ideas, evidence and experiments with short interactive lessons." };
+    return { to: "/learn/subject/ged-science", title: "Science foundations", detail: "Revisit core scientific ideas, evidence and experiments in complete reading chapters." };
   }
   return { to: "/learn/subject/ged-rla", title: "Reading & reasoning", detail: "Practise finding claims, weighing evidence and reading denser material with confidence." };
 }
@@ -45,6 +45,7 @@ export function CoursePage() {
   }
 
   const savedNow = isSaved(course.id);
+  const canReadInOpenStart = course.providerId === "mit" && course.url.includes("/courses/");
   const foundation = foundationFor(course.subject);
   const related = (payload?.courses ?? [])
     .filter((item) => item.id !== course.id && (item.subject === course.subject || item.providerId === course.providerId))
@@ -64,7 +65,12 @@ export function CoursePage() {
           <h1>{course.title}</h1>
           <p>{course.description}</p>
           <div className="course-hero-actions">
-            <a className="btn btn-primary" href={course.url} target="_blank" rel="noreferrer">
+            {canReadInOpenStart && (
+              <Link className="btn btn-primary" to={`/read?course=${encodeURIComponent(course.url)}`}>
+                Read in OpenStart <Icon name="book" size={16} />
+              </Link>
+            )}
+            <a className={`btn ${canReadInOpenStart ? "btn-secondary" : "btn-primary"}`} href={course.url} target="_blank" rel="noreferrer">
               Open at {course.providerShort} <Icon name="arrow-right" size={16} />
             </a>
             <button
@@ -77,7 +83,11 @@ export function CoursePage() {
               {savedNow ? "Saved to my path" : "Save to my path"}
             </button>
           </div>
-          <p className="external-note">Opens the university’s own page. Check current price, schedule and prerequisites there.</p>
+          <p className="external-note">
+            {canReadInOpenStart
+              ? "Read the MIT course text here first, with the original university page one tap away."
+              : "Opens the university’s own page. Check current price, schedule and prerequisites there."}
+          </p>
         </div>
         <aside className="course-fact-card" aria-label="Course facts">
           <span className="fact-card-kicker">AT A GLANCE</span>
@@ -110,7 +120,7 @@ export function CoursePage() {
           <Link className="btn btn-secondary" to={foundation.to}>
             {foundation.title} <Icon name="arrow-right" size={15} />
           </Link>
-          <small>Short lessons are built in. You can come back to this course whenever you’re ready.</small>
+          <small>Foundation chapters are built in. You can come back to this course whenever you’re ready.</small>
         </section>
       </div>
 
@@ -133,7 +143,8 @@ export function CoursePage() {
           <h2>{course.sourceName}</h2>
           <p>
             This entry was {course.sourceKind === "api" ? "read from an official public API" : "read from a public course catalogue"}.
-            Metadata was last seen {formatSyncTime(course.lastSeenAt)}. OpenStart links to the source and does not copy the course content.
+            Metadata was last seen {formatSyncTime(course.lastSeenAt)}. Discovery uses metadata only.
+            {canReadInOpenStart && " The MIT Reader separately fetches published course text on demand, keeps the original URL attached and links to MIT's licence."}
           </p>
         </div>
         <a className="text-link" href={course.sourceUrl} target="_blank" rel="noreferrer">

@@ -42,6 +42,32 @@ describe("two-layer tutor orchestration", () => {
     expect(result.answer).toBe("A refined answer");
   });
 
+  it("passes grounded context and returns visible source references", async () => {
+    const provider = fakeProvider(false, ["A derivative is change. [Source 1]"]);
+    mockedFactory.mockReturnValue(provider);
+    const result = await askTutor({
+      question: "Explain the derivative from this reading",
+      settings: { ...DEFAULT_SETTINGS, connection: "custom", cavemanMode: true },
+      chunks: [{
+        id: "mit-1",
+        sourceTitle: "MIT · Session 1",
+        sourceUrl: "https://ocw.mit.edu/courses/18-01sc/session-1/",
+        provider: "mit",
+        text: "The derivative measures the instantaneous rate of change.",
+      }],
+    });
+    const request = vi.mocked(provider.complete).mock.calls[0][0];
+    expect(request.messages[0].content).toContain("source of truth");
+    expect(request.messages[0].content).toContain("Voice: Caveman");
+    expect(request.messages[1].content).toContain("https://ocw.mit.edu/courses/18-01sc/session-1/");
+    expect(request.messages[1].content).toContain("[Source N] citations");
+    expect(result.references).toEqual([{
+      title: "MIT · Session 1",
+      url: "https://ocw.mit.edu/courses/18-01sc/session-1/",
+    }]);
+    expect(result.sourceLinks).toEqual(["https://ocw.mit.edu/courses/18-01sc/session-1/"]);
+  });
+
   it("keeps the public free path to one pass unless Deep Mode is requested", async () => {
     const provider = fakeProvider(true, ["ROUTE:REASONING\nA first draft"]);
     mockedFactory.mockReturnValue(provider);

@@ -15,6 +15,8 @@ export interface AiSettings {
   freeProviderId: string;
   custom: CustomAiConfig;
   deepMode: boolean;
+  /** Plain-language "Caveman" explanations instead of academic phrasing. */
+  cavemanMode: boolean;
 }
 
 export interface FreeProviderPreset {
@@ -115,6 +117,7 @@ export const DEFAULT_SETTINGS: AiSettings = {
     reasoningModel: "gpt-4o",
   },
   deepMode: false,
+  cavemanMode: true,
 };
 
 /** Sanitize persisted settings so retired or malformed values fall back to keyless online mode. */
@@ -137,6 +140,7 @@ export function normalizeSettings(value: unknown): AiSettings {
       ...(raw.custom && typeof raw.custom === "object" ? raw.custom : {}),
     },
     deepMode: Boolean(raw.deepMode),
+    cavemanMode: raw.cavemanMode !== false,
   };
 }
 

@@ -6,25 +6,28 @@ current public course metadata from MIT, Harvard, Yale and Stanford, normalises 
 catalogue and links every entry back to the university. It does not generate course claims, bypass a
 login or pretend that a snapshot is live.
 
-The foundation side of the product remains local-first: short interactive lessons, an animated learning
-path, instant feedback, evidence-based practice, a saved course plan, a personal library and an
-optional AI tutor. No account is required.
+The learning side is built for sustained reading rather than gamified missions. MIT OpenCourseWare
+can be read as a long-form book, with chapter navigation, PDF text extraction, adjustable type and
+source-linked citations. **Caveman**, the optional AI tutor, explains difficult passages in short,
+natural sentences with an everyday example. A local retrieval-augmented generation (RAG) pipeline
+chunks MIT readings and personal notes on the device, retrieves the relevant passages and shows the
+source instead of hiding it. No account is required.
 
 ## Quick start
 
 ```bash
 npm install
-npm run dev      # Vite app and the local /api/catalog adapter on port 5173
+npm run dev      # Vite app plus local /api/catalog and /api/mit-rag adapters
 npm run build    # TypeScript check + production build in dist/
 npm run preview  # preview the production build
 npm test         # regression tests
 ```
 
-The Vite development plugin and `api/catalog.ts` share the same aggregation code. On Vercel, deploy
-the repository so both the static app and the `api/catalog` function are published. A static-only
-host can still serve foundation lessons and previously saved courses, but it cannot provide live
-server-side catalogue sync. The UI exposes that failure and offers a retry instead of showing an
-empty catalogue.
+The Vite development plugin and the Vercel functions share the same aggregation and MIT ingestion
+code. On Vercel, deploy the repository so the static app, `api/catalog` and `api/mit-rag` are
+published together. A static-only host can still serve foundation chapters and previously saved
+courses, but it cannot provide live catalogue sync or fetch new MIT text. The UI exposes failures and
+offers a retry instead of showing an empty catalogue.
 
 ## Live university sources
 
@@ -52,14 +55,20 @@ endorsement or accreditation.
   match, title or institution, then open a course guide with a direct path to the original material.
 - **Choose a starting point:** middle school, high school and returning-to-learning modes change
   recommendations without locking any course.
-- **Build the bridge:** foundation paths cover mathematics, reading and reasoning, science, computer
-  science, physics and algebra/trigonometry with short interactive lessons rather than long lectures.
+- **Read a real book:** the Reading Room turns foundation topics into full chapters with a table of
+  contents, worked examples, reading time and next-chapter navigation. There is no quiz gate.
+- **Read MIT properly:** the MIT Reader follows the course menu, extracts HTML and PDF text, keeps
+  the original URL and licence attached, and supports focus mode, text sizing and next/previous
+  chapter navigation.
+- **Ground the tutor:** “Index 6 readings for Caveman” builds an on-device retrieval library from
+  MIT text. Add a single page by highlighting a passage or saving it from the reader.
 - **Keep a humane path:** save courses, mark them complete and export the plan. No account, streak
   pressure or leaderboard is required.
 - **Understand the source:** the Live Sources screen shows each adapter's status, course count,
   cache policy and failure message.
-- **Ask for help:** the optional tutor can explain foundation lessons and saved university topics.
-  Public AI endpoints are best-effort; verify important answers at the university source.
+- **Ask for help:** Caveman answers from retrieved passages, labels source links, and says when the
+  supplied reading does not contain the answer. Public AI endpoints are best-effort; verify
+  important answers at the university source.
 
 ## Interaction and visual system
 

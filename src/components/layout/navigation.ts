@@ -11,9 +11,10 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Home", icon: "home", end: true },
   { to: "/discover", label: "Discover", icon: "globe" },
+  { to: "/read", label: "MIT Reader", shortLabel: "Read", icon: "book" },
   { to: "/my-path", label: "My path", shortLabel: "Path", icon: "bookmark" },
-  { to: "/learn", label: "Foundations", icon: "book" },
-  { to: "/tutor", label: "Ask tutor", shortLabel: "Tutor", icon: "tutor" },
+  { to: "/learn", label: "Reading", icon: "library" },
+  { to: "/tutor", label: "Ask Caveman", shortLabel: "Caveman", icon: "tutor" },
   { to: "/library", label: "Library", icon: "library" },
   { to: "/settings", label: "Settings", icon: "settings" },
 ];
@@ -50,10 +51,10 @@ const itemAt = (to: string): NavItem => {
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Explore",
-    items: ["/", "/discover", "/my-path"].map(itemAt),
+    items: ["/", "/discover", "/read", "/my-path"].map(itemAt),
   },
   {
-    label: "Learn",
+    label: "Read & understand",
     items: ["/learn", "/tutor", "/library"].map(itemAt),
   },
   {
@@ -65,4 +66,4 @@ export const NAV_GROUPS: NavGroup[] = [
 export const SETTINGS_NAV_ITEM = itemAt("/settings");
 
 /** Primary mobile destinations; the orbital control exposes the complete map. */
-export const MOBILE_NAV_ITEMS = ["/", "/discover", "/my-path", "/tutor"].map(itemAt);
+export const MOBILE_NAV_ITEMS = ["/", "/read", "/my-path", "/tutor"].map(itemAt);
