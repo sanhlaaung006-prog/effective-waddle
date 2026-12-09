@@ -2,7 +2,7 @@
   "name": "tutortwin",
   "private": true,
   "version": "0.3.0",
-  "description": "TutorTwin — adaptive, local-first GED and Cambridge IGCSE learning with deterministic assessment, spaced revision and a two-layer AI tutor.",
+  "description": "TutorTwin — adaptive, local-first GED and Cambridge IGCSE learning with deterministic assessment, adaptive review and a two-layer AI tutor.",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
@@ -17,6 +17,8 @@
   "dependencies": {
     "@capacitor/android": "^7.0.0",
     "@capacitor/core": "^7.0.0",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.18.7"

@@ -15,12 +15,11 @@ type Result =
 const ACTIONS: Extract<Result, { kind: "action" }>[] = [
   { id: "action-learn", kind: "action", title: "Browse subjects", subtitle: "Learn", icon: "book", to: "/learn" },
   { id: "action-quiz", kind: "action", title: "Take a quick quiz", subtitle: "Practice", icon: "quiz", to: "/quiz" },
-  { id: "action-cards", kind: "action", title: "Review flashcards", subtitle: "Review", icon: "cards", to: "/cards" },
-  { id: "action-revision", kind: "action", title: "Open spaced revision", subtitle: "Memory", icon: "clock", to: "/revision" },
   { id: "action-mistakes", kind: "action", title: "Open mistake notebook", subtitle: "Practice", icon: "x", to: "/mistakes" },
   { id: "action-exam", kind: "action", title: "Start a mock examination", subtitle: "Exam", icon: "file", to: "/exam" },
   { id: "action-analytics", kind: "action", title: "View learning analytics", subtitle: "Mastery", icon: "chart", to: "/analytics" },
   { id: "action-tutor", kind: "action", title: "Ask the AI tutor", subtitle: "Tutor", icon: "tutor", to: "/tutor" },
+  { id: "action-generator", kind: "action", title: "Open procedural content lab", subtitle: "Infinite generator", icon: "shuffle", to: "/generator" },
   { id: "action-library", kind: "action", title: "Open your library", subtitle: "Notes", icon: "library", to: "/library" },
   { id: "action-characters", kind: "action", title: "Meet the study crew", subtitle: "Characters", icon: "users", to: "/characters" },
   { id: "action-settings", kind: "action", title: "Open settings", subtitle: "Preferences", icon: "settings", to: "/settings" },

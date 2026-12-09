@@ -73,7 +73,7 @@ export function LibraryPage() {
           <input
             type="text"
             className="input-full"
-            placeholder="Title, e.g. Physics revision notes"
+            placeholder="Title, e.g. Physics study notes"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             aria-label="Document title"

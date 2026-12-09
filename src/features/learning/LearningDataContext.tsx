@@ -11,12 +11,12 @@ import {
   buildRecommendations,
   calculateStreak,
   dateKey,
-  dueObjectives,
+  dueSkillStates,
   emptyLearningSnapshot,
   normalizeLearningSnapshot,
   topicMastery,
   unresolvedMistakes,
-  weakObjectives,
+  weakSkillStates,
   type AttemptInput,
   type ExamResult,
   type LearningSnapshot,
@@ -29,7 +29,8 @@ import {
 } from "./learning-preferences";
 import { buildLearnerProfile, type LearnerProfile } from "./profile";
 
-const SNAPSHOT_KEY = "learning-snapshot-v1";
+const SNAPSHOT_KEY = "learning-snapshot-v2";
+const LEGACY_SNAPSHOT_KEY = "learning-snapshot-v1";
 
 interface LearningDataContextValue {
   snapshot: LearningSnapshot;
@@ -66,7 +67,9 @@ export function LearningDataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    void readRecord<LearningSnapshot>(SNAPSHOT_KEY).then((stored) => {
+    void (async () => {
+      const current = await readRecord<LearningSnapshot>(SNAPSHOT_KEY);
+      const stored = current ?? await readRecord<LearningSnapshot>(LEGACY_SNAPSHOT_KEY);
       if (!active) return;
       let loaded = normalizeLearningSnapshot(stored);
       pendingUpdates.current.forEach((update) => {
@@ -76,7 +79,7 @@ export function LearningDataProvider({ children }: { children: ReactNode }) {
       hydratedRef.current = true;
       setSnapshot(loaded);
       setHydrated(true);
-    });
+    })();
     return () => {
       active = false;
     };
@@ -125,13 +128,18 @@ export function LearningDataProvider({ children }: { children: ReactNode }) {
     if (hydratedRef.current) setSnapshot(empty);
   }, []);
 
-  const now = Date.now();
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const now = clock;
   const recommendations = useMemo(() => buildRecommendations(snapshot, now), [snapshot, now]);
   const profile = useMemo(() => buildLearnerProfile(snapshot, preferences, now), [snapshot, preferences, now]);
-  const dueCount = useMemo(() => dueObjectives(snapshot, now).length, [snapshot, now]);
+  const dueCount = useMemo(() => dueSkillStates(snapshot, now).length, [snapshot, now]);
   const todayXp = snapshot.xpByDate[dateKey(now)] ?? 0;
   const streak = useMemo(() => calculateStreak(snapshot.xpByDate, now), [snapshot, now]);
-  const weakCount = useMemo(() => weakObjectives(snapshot).length, [snapshot]);
+  const weakCount = useMemo(() => weakSkillStates(snapshot, now).length, [snapshot, now]);
   const mistakeCount = useMemo(() => unresolvedMistakes(snapshot).length, [snapshot]);
 
   const value = useMemo<LearningDataContextValue>(() => ({
@@ -151,7 +159,7 @@ export function LearningDataProvider({ children }: { children: ReactNode }) {
     recordLessonIncomplete,
     recordExamResult,
     clearLearningData,
-    topicMasteryFor: (topicId: string) => topicMastery(snapshot, topicId),
+    topicMasteryFor: (topicId: string) => topicMastery(snapshot, topicId, now),
   }), [
     snapshot,
     hydrated,

@@ -46,7 +46,7 @@ export const SUBJECTS: Subject[] = [
     name: "Mathematics",
     code: "Cambridge 0580",
     icon: "math",
-    color: "#d4d4d4",
+    color: "#e56aa0",
     description: "Number, algebra, geometry, trigonometry and statistics — the core IGCSE maths toolkit.",
     topics: [
       {
@@ -172,7 +172,7 @@ export const SUBJECTS: Subject[] = [
     name: "Computer Science",
     code: "Cambridge 0478",
     icon: "cs",
-    color: "#bdbdbd",
+    color: "#8b78e6",
     description: "Data representation, algorithms, programming, logic and computer systems — original guided practice.",
     topics: [
       {
@@ -298,7 +298,7 @@ export const SUBJECTS: Subject[] = [
     name: "Physics",
     code: "Cambridge 0625",
     icon: "physics",
-    color: "#a3a3a3",
+    color: "#559bd6",
     description: "Motion, forces, energy, electricity and waves — with the key equations you must know.",
     topics: [
       {
@@ -401,7 +401,7 @@ export const SUBJECTS: Subject[] = [
     name: "Chemistry",
     code: "Cambridge 0620",
     icon: "chemistry",
-    color: "#8c8c8c",
+    color: "#df8c4c",
     description: "Atoms, bonding, acids and organic chemistry — the IGCSE chemistry core.",
     topics: [
       {
@@ -506,7 +506,7 @@ export const SUBJECTS: Subject[] = [
     name: "Mathematical Reasoning",
     code: "GED · Maths",
     icon: "math",
-    color: "#737373",
+    color: "#c95f78",
     description: "Number sense, algebra, geometry and data analysis in GED word-problem style.",
     topics: [
       {
@@ -609,7 +609,7 @@ export const SUBJECTS: Subject[] = [
     name: "Science",
     code: "GED · Science",
     icon: "science",
-    color: "#bdbdbd",
+    color: "#4db69a",
     description: "Life, physical and earth science plus how experiments and graphs work.",
     topics: [
       {
@@ -712,7 +712,7 @@ export const SUBJECTS: Subject[] = [
     name: "Reasoning Through Language Arts",
     code: "GED · RLA",
     icon: "language",
-    color: "#969696",
+    color: "#a984e8",
     description: "Main idea, inference, text structure and evaluating arguments — reading skills the GED tests most.",
     topics: [
       {

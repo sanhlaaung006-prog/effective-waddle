@@ -234,8 +234,8 @@ export function SettingsPage() {
           <div className="settings-card-head">
             <div>
               <p className="eyebrow">VISUAL SYSTEM</p>
-              <h2>Monochrome by design</h2>
-              <p>Dark remains the default. Light mode keeps the same restrained identity.</p>
+              <h2>Colour with a job to do</h2>
+              <p>A playful dark workspace by default, with a bright light theme. Pink leads, while blue, purple, yellow and cyan keep subjects and actions easy to tell apart.</p>
             </div>
             <div className="segmented" aria-label="Colour theme">
               <button type="button" className={theme === "dark" ? "active" : ""} onClick={() => setTheme("dark")} aria-pressed={theme === "dark"}>
@@ -253,7 +253,7 @@ export function SettingsPage() {
             <div>
               <p className="eyebrow">STUDY COMPANION</p>
               <h2>Choose your learning buddy</h2>
-              <p>Your companion reacts to real answers, revision and milestones.</p>
+              <p>Your companion reacts to real answers, smart reviews and milestones.</p>
             </div>
             <Link className="btn btn-ghost" to="/characters">
               Character sheet <Icon name="arrow-right" size={14} />

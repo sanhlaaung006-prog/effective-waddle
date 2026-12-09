@@ -3,28 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#12101b" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/tutortwin-icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="TutorTwin — adaptive GED and Cambridge IGCSE lessons, deterministic practice, spaced revision and a two-layer AI tutor." />
+    <meta name="description" content="TutorTwin — adaptive GED and Cambridge IGCSE lessons, deterministic practice, adaptive review and a two-layer AI tutor." />
     <title>TutorTwin — GED &amp; IGCSE study, online</title>
     <script>
       try {
         const saved = JSON.parse(localStorage.getItem("tt_theme_v1") || '"dark"');
         const theme = saved === "light" ? "light" : "dark";
         document.documentElement.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f4f4f1" : "#000000";
+        document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f7f5fb" : "#12101b";
       } catch {
         document.documentElement.dataset.theme = "dark";
       }
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Space+Grotesk:wght@400..700&amp;display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="root"></div>

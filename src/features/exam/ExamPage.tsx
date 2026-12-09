@@ -85,6 +85,7 @@ export function ExamPage() {
         hintsUsed: 0,
         durationMs: Math.round((finishedAt - startedAt) / Math.max(1, questions.length)),
         timestamp: finishedAt,
+        policyVersion: item.policyVersion,
       });
     });
     const examResult: ExamResult = {
@@ -177,7 +178,6 @@ export function ExamPage() {
             <p className="muted">Every mark was calculated by the deterministic assessment engine. Use the review below to correct mistakes, then revisit them in your mistake notebook.</p>
             <div className="row-actions">
               <button className="btn btn-secondary" type="button" onClick={() => navigate("/mistakes")}>Open mistake notebook</button>
-              <button className="btn btn-ghost" type="button" onClick={() => navigate("/revision")}>Go to revision</button>
             </div>
           </div>
         </div>

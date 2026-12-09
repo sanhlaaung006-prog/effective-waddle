@@ -7,8 +7,11 @@ import { LearningDataProvider } from "./features/learning/LearningDataContext";
 import { ToastProvider } from "./state/ToastContext";
 import { ThemeProvider } from "./state/ThemeContext";
 import { TutorSessionProvider } from "./features/tutor/TutorSessionContext";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
 import "./styles.css";
 import "./learning.css";
+import "./futuristic.css";
 import { registerServiceWorker } from "./lib/pwa";
 
 registerServiceWorker();

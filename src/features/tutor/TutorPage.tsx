@@ -105,7 +105,7 @@ export function TutorPage() {
   }
 
   const modeLabel = settings.connection === "free"
-    ? "FREE ONLINE"
+    ? "ONLINE"
     : settings.connection === "offline"
       ? "LOCAL"
       : "PRIVATE";
@@ -137,13 +137,13 @@ export function TutorPage() {
           </button>
           <div className="chat-brand-mark"><Icon name="tutor" size={19} /></div>
           <div className="chat-brand-copy">
-            <strong>TUTOR_TWIN</strong>
-            <span>AI LEARNING INTERFACE</span>
+            <strong>AI tutor</strong>
+            <span>Course-aware study support</span>
           </div>
         </div>
 
         <div className="chat-session-heading">
-          <span>ACTIVE SESSION</span>
+          <span>CONVERSATION</span>
           <strong>{activeSession?.title ?? "New conversation"}</strong>
         </div>
 
@@ -179,7 +179,7 @@ export function TutorPage() {
         <aside id="chat-history-panel" className="chat-history" aria-label="Chat history">
           <div className="chat-history-head">
             <div>
-              <span>LOCAL ARCHIVE</span>
+              <span>SAVED ON THIS DEVICE</span>
               <h2>Chat history</h2>
             </div>
             <span className="chat-history-count">{String(sessions.length).padStart(2, "0")}</span>
@@ -238,8 +238,8 @@ export function TutorPage() {
 
         <main className="chat-main">
           <div className="chat-main-status">
-            <span>SECURE STUDY CHANNEL</span>
-            <span>{loading ? (streaming ? "STREAM / 16 TOKENS PER SECOND" : "PROCESSING QUERY") : "SYSTEM READY"}</span>
+            <span>Course-aware tutoring</span>
+            <span>{loading ? (streaming ? "WRITING" : "THINKING") : "READY"}</span>
           </div>
 
           <div
@@ -254,7 +254,7 @@ export function TutorPage() {
                 <div className="chat-empty-code" aria-hidden="true">
                   <span>[</span><Icon name="tutor" size={27} /><span>]</span>
                 </div>
-                <p className="chat-empty-kicker">TUTOR_TWIN // READY</p>
+                <p className="chat-empty-kicker">AI TUTOR</p>
                 <h1>What do you want to<br />understand?</h1>
                 <p>Ask anything from your GED or IGCSE course. You’ll get a clear explanation and a way to check your understanding.</p>
                 <div className="chat-prompt-grid">
@@ -285,7 +285,7 @@ export function TutorPage() {
                         {message.steps && message.steps.length > 0 && (
                           <details className="steps">
                             <summary>
-                              ANSWER TRACE · {message.layersUsed === 2 ? "2 PASSES" : message.layersUsed === 1 ? "1 PASS" : "OFFLINE"}
+                              Answer details · {message.layersUsed === 2 ? "2 passes" : message.layersUsed === 1 ? "1 pass" : "Offline"}
                             </summary>
                             <ol>
                               {message.steps.map((step, index) => <li key={index}>{step}</li>)}
@@ -304,7 +304,7 @@ export function TutorPage() {
                   <article className="chat-message assistant thinking-row" role="status" aria-live="polite">
                     <div className="chat-message-marker" aria-hidden="true"><Icon name="tutor" size={15} /></div>
                     <div className="chat-message-body">
-                      <div className="chat-message-label">TUTOR_TWIN</div>
+                      <div className="chat-message-label">Tutor</div>
                       <div className="thinking-bubble">
                         <div className="thinking-visual" aria-hidden="true">
                           <span /><span /><span />
@@ -354,7 +354,7 @@ export function TutorPage() {
                 aria-label="Ask the tutor"
               />
               <div className="chat-composer-footer">
-                <span>{settings.deepMode ? "DEEP REASONING ON" : "ENTER TO SEND · SHIFT + ENTER FOR A NEW LINE"}</span>
+                <span>{settings.deepMode ? "Deep reasoning on" : "Enter to send · Shift + Enter for a new line"}</span>
                 <div>
                   {hasConversation && (
                     <button

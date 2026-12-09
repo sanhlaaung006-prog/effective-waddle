@@ -46,6 +46,7 @@ export function MistakesPage() {
       source: "mistake-notebook",
       hintsUsed: 0,
       durationMs: 0,
+      policyVersion: question.policyVersion,
     });
   }
 
@@ -79,7 +80,7 @@ export function MistakesPage() {
         <div className="card empty-state">
           <Icon name="check" size={28} />
           <h2>{showResolved ? "No mistakes recorded yet" : "Nothing left to resolve"}</h2>
-          <p>{showResolved ? "Answer a quiz and any incorrect question will appear here for later practice." : "Your current mistakes are resolved. Keep that recall strong in revision."}</p>
+          <p>{showResolved ? "Answer a quiz and any incorrect question will appear here for later practice." : "Your current mistakes are resolved. Keep that recall strong with smart review."}</p>
           <button className="btn btn-primary" type="button" onClick={() => navigate("/learn")}>Go to lessons</button>
         </div>
       ) : (

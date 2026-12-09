@@ -6,15 +6,14 @@ import { ErrorBoundary } from "./ErrorBoundary";
 const HomePage = lazy(() => import("../features/home/HomePage").then((module) => ({ default: module.HomePage })));
 const LearnPage = lazy(() => import("../features/learn/LearnPage").then((module) => ({ default: module.LearnPage })));
 const QuizPage = lazy(() => import("../features/quiz/QuizPage").then((module) => ({ default: module.QuizPage })));
-const FlashcardsPage = lazy(() => import("../features/flashcards/FlashcardsPage").then((module) => ({ default: module.FlashcardsPage })));
 const TutorPage = lazy(() => import("../features/tutor/TutorPage").then((module) => ({ default: module.TutorPage })));
 const LibraryPage = lazy(() => import("../features/library/LibraryPage").then((module) => ({ default: module.LibraryPage })));
 const SettingsPage = lazy(() => import("../features/settings/SettingsPage").then((module) => ({ default: module.SettingsPage })));
-const RevisionPage = lazy(() => import("../features/revision/RevisionPage").then((module) => ({ default: module.RevisionPage })));
 const MistakesPage = lazy(() => import("../features/mistakes/MistakesPage").then((module) => ({ default: module.MistakesPage })));
 const ExamPage = lazy(() => import("../features/exam/ExamPage").then((module) => ({ default: module.ExamPage })));
 const AnalyticsPage = lazy(() => import("../features/analytics/AnalyticsPage").then((module) => ({ default: module.AnalyticsPage })));
 const CharactersPage = lazy(() => import("../features/characters/CharactersPage").then((module) => ({ default: module.CharactersPage })));
+const GeneratorPage = lazy(() => import("../features/generator/GeneratorPage").then((module) => ({ default: module.GeneratorPage })));
 
 function PageLoader() {
   return (
@@ -46,13 +45,12 @@ function AppRoutes() {
             <Route path="/quiz" element={<QuizPage />} />
             <Route path="/quiz/subject/:subjectId" element={<QuizPage />} />
             <Route path="/quiz/:topicId" element={<QuizPage />} />
-            <Route path="/cards" element={<FlashcardsPage />} />
             <Route path="/tutor" element={<TutorPage />} />
-            <Route path="/revision" element={<RevisionPage />} />
             <Route path="/mistakes" element={<MistakesPage />} />
             <Route path="/exam" element={<ExamPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/characters" element={<CharactersPage />} />
+            <Route path="/generator" element={<GeneratorPage />} />
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

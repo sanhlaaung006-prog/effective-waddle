@@ -1,4 +1,4 @@
-/* TutorTwin — absolute-dark, monochrome, codified study system */
+/* TutorTwin — foundational study system. Prism tokens and layout live in futuristic.css. */
 :root {
   color-scheme: dark;
   --bg: #000000;
@@ -38,11 +38,11 @@
   --code-bg: #020202;
   --code-border: rgba(255, 255, 255, 0.13);
   --code-ink: #d4d4d4;
-  --gradient-page: linear-gradient(180deg, #000000 0%, #020202 100%);
-  --gradient-hero: linear-gradient(118deg, #0b0b0b 0%, #070707 55%, #030303 100%);
-  --gradient-card: linear-gradient(145deg, #090909 0%, #030303 100%);
-  --gradient-primary: linear-gradient(180deg, #ffffff 0%, #d9d9d9 100%);
-  --gradient-primary-hover: linear-gradient(180deg, #ffffff 0%, #ededed 100%);
+  --gradient-page: var(--bg);
+  --gradient-hero: var(--surface-solid);
+  --gradient-card: var(--surface-solid);
+  --gradient-primary: var(--accent);
+  --gradient-primary-hover: var(--accent-strong);
   --focus-ring: rgba(255, 255, 255, 0.12);
   --focus-outline: rgba(255, 255, 255, 0.72);
   --accent-shadow: rgba(0, 0, 0, 0.72);
@@ -211,7 +211,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .section-head h2 { font-size: clamp(21px, 2.4vw, 27px); font-weight: 660; letter-spacing: -0.035em; }
 .section-head .eyebrow { margin-bottom: 7px; }
 .progress-track { height: 6px; overflow: hidden; border-radius: 999px; background: var(--progress-track); }
-.progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--clay)); transition: width 450ms var(--ease); }
+.progress-fill { height: 100%; border-radius: inherit; background: var(--accent); transition: width 450ms var(--ease); }
 
 /* Application shell */
 .app-shell { min-height: 100vh; }
@@ -253,7 +253,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   place-items: center;
   border: 1px solid var(--accent-border);
   border-radius: 12px;
-  background: linear-gradient(145deg, var(--accent-soft), var(--clay-soft));
+  background: var(--surface-hover);
   color: var(--accent-text);
 }
 .brand-copy { display: grid; gap: 1px; }
@@ -341,8 +341,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   border: 1px solid var(--accent-border);
   border-radius: 26px;
   background:
-    radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--subject-color) 20%, transparent), transparent 40%),
-    linear-gradient(125deg, color-mix(in srgb, var(--subject-color) 10%, var(--surface-solid)), var(--surface-solid) 68%);
+    var(--surface-solid);
   box-shadow: var(--shadow-sm);
 }
 .continue-card::before {
@@ -350,9 +349,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-image: none;
   background-size: 46px 46px;
-  mask-image: linear-gradient(90deg, transparent 20%, black 100%);
   opacity: 0.34;
 }
 .continue-card-content { position: relative; z-index: 2; max-width: 460px; }
@@ -403,7 +401,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   place-items: center;
   border: 1px solid var(--accent-border);
   border-radius: 50%;
-  background: linear-gradient(145deg, var(--accent-soft), var(--clay-soft));
+  background: var(--surface-solid);
   color: var(--accent-text);
   box-shadow: inset 0 0 25px color-mix(in srgb, var(--accent) 8%, transparent), var(--shadow-md);
 }
@@ -483,7 +481,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--subject-color) 11%, transparent), transparent 58%);
+  background: var(--surface-solid);
   pointer-events: none;
 }
 .subject-card:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--subject-color) 42%, var(--border)); box-shadow: var(--shadow-md); }
@@ -558,7 +556,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .keypoints li::before { content: ""; position: absolute; top: 23px; left: 18px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 .formula-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .formula-chip { padding: 9px 12px; border: 1px solid var(--accent-border); border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); font-family: var(--font-mono); font-size: 11.5px; }
-.example-box { padding: 21px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(145deg, var(--accent-soft), transparent), var(--surface-soft); }
+.example-box { padding: 21px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-solid); }
 .example-q { margin-bottom: 14px; font-size: 14px; font-weight: 630; line-height: 1.65; }
 .example-box ol { display: grid; gap: 7px; margin-left: 19px; color: var(--ink-soft); font-size: 13px; line-height: 1.65; }
 .example-a { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 13px; }
@@ -653,85 +651,11 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   margin: 0 auto 24px;
   border: 1px solid var(--accent-border);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, var(--accent-soft), transparent 65%), var(--surface-soft);
+  background: var(--surface-solid);
   box-shadow: inset 0 0 0 9px color-mix(in srgb, var(--accent) 4%, transparent);
 }
 .result-score strong { color: var(--accent-text); font-size: 30px; font-weight: 660; letter-spacing: -0.045em; }
 .result-score span { color: var(--muted); font-size: 10px; }
-
-/* Flashcards */
-.flashcards-page { max-width: 780px; margin-inline: auto; }
-.card-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; color: var(--muted); font-size: 11px; }
-.card-controls .text-link { margin-left: auto; }
-.control-divider { width: 3px; height: 3px; border-radius: 50%; background: var(--neutral); }
-.card-progress { margin-bottom: 14px; }
-.flashcard {
-  position: relative;
-  width: 100%;
-  min-height: 360px;
-  padding: 0;
-  border: 0;
-  border-radius: 24px;
-  background: transparent;
-  color: #f5f5f5;
-  text-align: center;
-  cursor: pointer;
-  perspective: 1400px;
-}
-.flashcard-inner {
-  position: absolute;
-  inset: 0;
-  display: block;
-  transform-style: preserve-3d;
-  transition: transform 580ms var(--ease);
-}
-.flashcard.flipped .flashcard-inner { transform: rotateY(180deg); }
-.flashcard-face {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 23px;
-  overflow: hidden;
-  padding: 38px;
-  border: 1px solid var(--accent-border);
-  border-radius: 24px;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  box-shadow: 0 15px 36px var(--accent-shadow);
-  transition: box-shadow 220ms ease, border-color 220ms ease;
-}
-.flashcard-front {
-  background:
-    radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.1), transparent 35%),
-    linear-gradient(140deg, #161616, #0a0a0a 55%, #030303);
-}
-.flashcard-back {
-  transform: rotateY(180deg);
-  background:
-    radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.07), transparent 36%),
-    linear-gradient(140deg, #121212, #080808 58%, #030303);
-}
-.flashcard-face::after {
-  content: "";
-  position: absolute;
-  right: -90px;
-  bottom: -120px;
-  width: 270px;
-  height: 270px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 50%;
-  box-shadow: 0 0 0 32px rgba(255, 255, 255, 0.025);
-  pointer-events: none;
-}
-.flashcard:hover .flashcard-face { border-color: var(--accent-strong); box-shadow: 0 22px 46px var(--accent-shadow); }
-.flashcard:focus-visible { outline-offset: 5px; }
-.fc-tag { position: relative; z-index: 1; font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.7; }
-.fc-body { position: relative; z-index: 1; max-width: 39ch; max-height: 205px; overflow-y: auto; font-size: clamp(19px, 3.4vw, 25px); font-weight: 540; line-height: 1.55; letter-spacing: -0.025em; scrollbar-width: thin; }
-.fc-hint { position: relative; z-index: 1; font-size: 10.5px; opacity: 0.62; }
-.card-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
 
 /* Tutor */
 .tutor-page { max-width: 960px; margin-inline: auto; }
@@ -742,7 +666,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .msg-row.user { justify-content: flex-end; }
 @keyframes message-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 .bubble { max-width: 82%; padding: 13px 15px; font-size: 13px; line-height: 1.7; }
-.bubble.user { border-radius: 14px 14px 4px 14px; background: linear-gradient(145deg, var(--accent), var(--accent-strong)); color: var(--on-accent); }
+.bubble.user { border-radius: 14px 14px 4px 14px; background: var(--accent-soft); color: var(--on-accent); }
 .bubble.assistant { border: 1px solid var(--border); border-radius: 14px 14px 14px 4px; background: var(--surface-soft); color: var(--ink-soft); }
 .msg-label { display: inline-block; margin-bottom: 8px; padding: 3px 7px; border: 1px solid var(--accent-border); border-radius: 5px; background: var(--accent-soft); color: var(--accent-text); font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .msg-content p { margin-bottom: 7px; overflow-wrap: anywhere; }
@@ -924,7 +848,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   place-items: center;
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 50%;
-  background: radial-gradient(circle at 31% 23%, #ffffff 0%, #d0d0d0 17%, #828282 39%, #353535 67%, #090909 100%);
+  background: var(--surface-hover);
   color: #ffffff;
   box-shadow: inset -7px -9px 17px rgba(0, 0, 0, 0.58), inset 4px 5px 12px rgba(255, 255, 255, 0.24), 0 12px 30px rgba(0, 0, 0, 0.7);
   transition: transform 180ms var(--ease), box-shadow 180ms ease;
@@ -1126,7 +1050,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 /* Loading skeletons */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .page-skeleton { display: grid; gap: 17px; }
-.skeleton { display: block; border-radius: 12px; background: linear-gradient(100deg, var(--surface-soft) 25%, var(--surface-hover) 45%, var(--surface-soft) 65%); background-size: 220% 100%; animation: shimmer 1.5s ease-in-out infinite; }
+.skeleton { display: block; border-radius: 12px; background: var(--surface-hover); background-size: 220% 100%; animation: shimmer 1.5s ease-in-out infinite; }
 @keyframes shimmer { to { background-position-x: -220%; } }
 .skeleton-eyebrow { width: 125px; height: 10px; }
 .skeleton-title { width: min(480px, 75%); height: 51px; }
@@ -1180,12 +1104,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   border-left-color: var(--accent-border);
   box-shadow: inset 2px 0 0 var(--accent-soft), var(--shadow-sm);
 }
-.flashcard-face {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 15px 36px var(--accent-shadow);
-}
-.flashcard:hover .flashcard-face {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 22px 46px var(--accent-shadow);
-}
 .orb-surface {
   border-color: rgba(255, 255, 255, 0.22);
   box-shadow: inset -7px -9px 17px rgba(0, 0, 0, 0.58), inset 2px 3px 9px rgba(255, 255, 255, 0.18), 0 12px 30px rgba(0, 0, 0, 0.7);
@@ -1238,8 +1156,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   .quiz-meta { font-size: 10px; }
   .quiz-result { padding: 32px 18px; }
   .quiz-result .lesson-actions { flex-direction: column; }
-  .flashcard { min-height: 300px; padding: 28px 21px; }
-  .card-nav .btn { flex: 1 1 100px; }
   .chat { height: 63vh; }
   .chat-scroll { padding: 16px; }
   .bubble { max-width: 93%; }
@@ -1266,7 +1182,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   .hero h1 { font-size: 33px; }
   .hero-actions .btn { width: 100%; }
   .lesson-card { padding: 22px 18px; }
-  .card-controls .text-link { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -1277,8 +1192,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .lesson-card {
   border-radius: 24px;
   background:
-    radial-gradient(circle at 100% 0%, var(--accent-soft), transparent 30%),
-    var(--gradient-card);
+    var(--surface-solid);
   box-shadow: var(--shadow-sm);
 }
 .lesson-header { position: relative; }
@@ -1289,7 +1203,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   left: 0;
   width: 84px;
   height: 1px;
-  background: linear-gradient(90deg, var(--accent), transparent);
+  background: var(--surface-solid);
 }
 .lesson-section + .lesson-section { margin-top: 2px; }
 .lesson-section h2 { display: flex; align-items: center; gap: 9px; }
@@ -1302,8 +1216,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 .chat { border-radius: 22px; box-shadow: var(--shadow-sm); }
 .chat-scroll {
   background:
-    radial-gradient(circle at 0% 0%, var(--accent-soft), transparent 32%),
-    radial-gradient(circle at 100% 100%, var(--clay-soft), transparent 28%);
+    var(--surface-solid);
 }
 .chat-form { border-radius: 0 0 22px 22px; }
 .library-card, .settings-card { border-radius: 20px; }
@@ -1344,9 +1257,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   .home-action { padding: 16px; }
   .home-action-copy > span { white-space: normal; }
   .subject-watermark { font-size: 64px; }
-  .flashcard { min-height: 330px; }
-  .flashcard-face { padding: 28px 21px; }
-  .fc-body { max-height: 190px; }
   .toast-region { top: 76px; right: 16px; }
   .command-dialog { width: 100%; max-width: none; max-height: 88vh; margin: auto 0 0; border-radius: 20px 20px 0 0; }
   .command-results { max-height: 58vh; }
@@ -1363,7 +1273,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
   .home-action-arrow { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .flashcard-inner, .progress-ring-value { transition: none; }
   .continue-orbit, .skeleton { animation: none; }
 }
 
@@ -1384,8 +1293,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visib
 body {
   background-color: #000;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+    none;
   background-size: 48px 48px;
 }
 .topbar {
@@ -1453,9 +1361,7 @@ body {
 .continue-card {
   border-color: var(--border-strong);
   background:
-    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
-    #050505;
+    var(--surface-solid);
   background-size: 32px 32px, 32px 32px, auto;
 }
 .continue-card::before { opacity: 0.18; }
@@ -1675,10 +1581,7 @@ body {
   display: grid;
   grid-template-rows: 30px minmax(0, 1fr) auto;
   background:
-    radial-gradient(circle at 50% 15%, rgba(255, 255, 255, 0.025), transparent 36%),
-    linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px),
-    #000;
+    var(--surface-solid);
   background-size: auto, 42px 42px, 42px 42px, auto;
 }
 .chat-main-status {
@@ -2046,8 +1949,7 @@ body {
   border: 1px solid var(--border);
   border-radius: 22px;
   background:
-    linear-gradient(110deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 40%),
-    var(--surface);
+    var(--surface-solid);
   box-shadow: var(--shadow-sm);
 }
 .companion-stage {
@@ -2397,10 +2299,7 @@ body {
   border: 1px solid var(--border);
   border-radius: 20px;
   background:
-    radial-gradient(circle at 50% 40%, var(--accent-soft), transparent 55%),
-    repeating-linear-gradient(0deg, transparent 0 27px, var(--border) 27px 28px),
-    repeating-linear-gradient(90deg, transparent 0 27px, var(--border) 27px 28px),
-    var(--surface-alt);
+    var(--surface-solid);
 }
 .character-palette {
   display: flex;

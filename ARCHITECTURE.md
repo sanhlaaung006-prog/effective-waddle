@@ -9,12 +9,12 @@
 | Field | Value |
 | --- | --- |
 | Reviewed branch | `arena/b75052ca-effective-waddle` |
-| Reviewed implementation commit | `a73eb84492f42b27ba6a86f6cd7cb255e8d14a12` (`a73eb84`, “Generate practice from the learner profile”) |
+| Reviewed implementation base | `a73eb84492f42b27ba6a86f6cd7cb255e8d14a12` (`a73eb84`, “Generate practice from the learner profile”) |
+| Adaptive-engine milestone | The working tree reviewed here replaces key-point objectives, weighted mastery, fixed stages, and fixed revision intervals |
 | Review date | 2026-12-07 UTC |
-| Working tree at review start | Clean; this document was added afterward |
 | Application | TutorTwin `0.3.0`, a static React/TypeScript single-page application |
 | Backend / Rust service | **None present** |
-| Verification performed | `npm test`, `npm run build`, source/config inspection, and production-preview HTTP checks |
+| Verification performed | `npm test`, `npm run build`, source inspection, generated-contract sweeps, and production-preview HTTP checks |
 
 Status terms used below:
 
@@ -44,14 +44,15 @@ TutorTwin is an online-first, local-first learning application. All educational 
 | State | React contexts plus reducer-like pure update functions in `features/learning/engine.ts` |
 | Structured learning data | IndexedDB database `tutortwin-learning`, with a LocalStorage/memory fallback |
 | Lightweight preferences | Versioned LocalStorage keys |
-| Curriculum | In-code TypeScript content projected into versioned package/question schemas |
-| Generation | Seeded, on-device, profile-aware generators with schema validation |
+| Curriculum | In-code resources plus an authored skill graph with prerequisites, blueprints, mastery requirements, and provenance |
+| Generation | Seeded, skill-targeted, profile-aware generators with independent answer validation |
+| Learner model | Bayesian acquisition/uncertainty plus per-skill half-life retention; canonical event replay |
 | Marking | Pure deterministic TypeScript; safe recursive-descent math parser; no `eval` or LLM |
 | Retrieval | On-device overlapping text chunks and a cached lexical inverted index |
 | AI | Provider-independent interface; keyless Pollinations default, offline mode, optional OpenAI-compatible custom provider |
 | Offline | Service worker shell/assets plus curriculum and local data in the application bundle/storage |
 | Mobile | Capacitor configuration present; no generated `android/` or `ios/` project |
-| Tests | Vitest: **48 tests in 13 files**, plus SSR smoke tests |
+| Tests | Vitest: **93 tests in 20 files**, plus 5,000+ generated-contract checks |
 | CI | GitHub Actions on Node 22: `npm ci`, `npm test`, `npm run build` |
 
 ### 1.2 Runtime layers
@@ -60,15 +61,17 @@ TutorTwin is an online-first, local-first learning application. All educational 
 Browser / Capacitor WebView
 │
 ├─ React shell and feature routes
-│  ├─ Home, Learn, Quiz, Revision, Mistakes, Exam, Analytics
-│  ├─ Tutor, Library, Flashcards, Characters, Settings
+│  ├─ Home, Learn, Quiz, Mistakes, Exam, Analytics
+│  ├─ Tutor, Library, Characters, Settings
 │  └─ Orbital navigation, command menu, theme, toasts, error boundaries
 │
 ├─ Educational domain
-│  ├─ Curriculum + objective/question registry        data/
-│  ├─ Seeded generation                               lib/generation/
-│  ├─ Deterministic evaluation                        lib/assessment/
-│  ├─ Mastery, scheduling, recommendations, exams     features/learning/
+│  ├─ Curriculum resources + versioned skill graph    data/ + domain/learning/
+│  ├─ Bayesian acquisition + half-life retention      domain/learning/model.ts
+│  ├─ Policy, decisions, adaptive lessons             domain/learning/*.ts
+│  ├─ Seeded skill-targeted generation                lib/generation/
+│  ├─ Deterministic evaluation + answer verification lib/assessment/ + lib/generation/
+│  ├─ Event-sourced projections and recommendations   features/learning/
 │  └─ Shared question renderer                        components/assessment/
 │
 ├─ AI and retrieval
@@ -87,15 +90,22 @@ Browser / Capacitor WebView
 ### 1.3 Core learning loop
 
 ```text
-Saved LearningSnapshot + LearningPreferences
+Canonical events + LearningSnapshot + LearningPreferences
                   │
                   ▼
           buildLearnerProfile()
                   │
                   ▼
+        rankLearningCandidates()
+        prerequisite readiness · expected gain · retention risk
+                  │
+                  ▼
+       planSessionTargets()/buildLessonPlan()
+                  │
+                  ▼
   generateLearningSession()/generateExamSession()
                   │
-          validateQuestion()/Bank()
+       validateQuestion() + validateIndependentAnswer()
                   │
                   ▼
            QuestionRenderer
@@ -104,14 +114,15 @@ Saved LearningSnapshot + LearningPreferences
            evaluateResponse()
                   │
                   ▼
- recordAttempt() → applyAttempt()
+       versioned assessment event
                   │
-       ┌──────────┼───────────┬─────────────┐
-       ▼          ▼           ▼             ▼
-  objective    mistakes    XP/streaks    review schedule
-  mastery                              and recommendations
-       │                                      │
-       └──────────────► next profile ◄────────┘
+                  ▼
+ projectLearningEvents() ──► next profile
+       │
+       ├─ Bayesian acquisition and uncertainty
+       ├─ half-life retention and next review
+       ├─ mistakes, XP, lessons, exam projections
+       └─ persisted explainable policy decisions
 ```
 
 No server call, model inference, or simulated progress is required for this loop.
@@ -199,11 +210,12 @@ This order is significant:
 `src/app/App.tsx` lazily imports every feature page. Each navigation is wrapped by:
 
 - `AppShell` for common chrome and navigation.
-- An `ErrorBoundary` keyed by `location.pathname`, so a route failure is isolated and resets on navigation.
+- A location-keyed `route-stage` in `AppShell`: the incoming route materialises with an opacity, translation and focus transition. Reduced-motion preferences collapse the animation duration.
+- An `ErrorBoundary` keyed by the displayed pathname, so a route failure is isolated and resets on navigation.
 - `Suspense` with a skeleton page loader.
 - A wildcard redirect to `/`.
 
-`AppShell` hides the ordinary top bar and orbital navigation on `/tutor`, producing the full-screen chat workspace. It also scrolls to the top on pathname changes, handles `Ctrl/Cmd+K`, and shows theme, AI chat, search, and provider-mode controls.
+`AppShell` hides the ordinary top bar and orbital navigation on `/tutor` and `/learn/:topicId`, producing full-screen chat and lesson workspaces. It also scrolls to the top on pathname changes, handles `Ctrl/Cmd+K`, and shows theme, AI chat, search, and provider-mode controls outside focus mode.
 
 ### 3.3 Route inventory
 
@@ -211,17 +223,16 @@ This order is significant:
 | --- | --- | --- |
 | `/` | `features/home/HomePage.tsx` | Greeting, qualification selection, continue recommendation, mastery/daily goal, revision/mistakes/exam/analytics cards, companion, subject catalogue |
 | `/learn` | `LearnPage` → `SubjectPicker` | Qualification switch and subject grid |
-| `/learn/subject/:subjectId` | `LearnPage` → `SubjectTopics` | Subject details and topic choices |
-| `/learn/:topicId` | `LearnPage` → `LessonView` | Eight-stage generated lesson |
+| `/learn/subject/:subjectId` | `LearnPage` → `SubjectTopics` | Animated winding learning path with completion, current-node, mastery and review states |
+| `/learn/:topicId` | `LearnPage` → `LessonView` | Full-screen interactive lesson: mission, micro-step model, practice, independent checks and celebration |
 | `/quiz` | `QuizPage` → `QuizPicker` | Qualification switch and subject grid |
 | `/quiz/subject/:subjectId` | `QuizPage` → `QuizSubject` | Topic choices for generated practice |
-| `/quiz/:topicId` | `QuizPage` → `QuizRunner` | Generated quiz; `?mode=revision` selects revision mode |
-| `/cards` | `FlashcardsPage` | Curriculum-derived flashcard deck, flip, shuffle, known markers |
-| `/revision` | `RevisionPage` | Due/upcoming/weak objective queues and revision launcher |
+| `/quiz/:topicId` | `QuizPage` → `QuizRunner` | Generated quiz; `?mode=revision` selects the internal smart-review mode |
 | `/mistakes` | `MistakesPage` | Saved mistakes, retry, resolution, tutor handoff |
 | `/exam` | `ExamPage` | Setup, timed generated examination, navigator, flags, review |
-| `/analytics` | `AnalyticsPage` | XP, streak, seven-day activity, subject/objective mastery, achievements |
+| `/analytics` | `AnalyticsPage` | XP, streak, activity, success/confidence/recall/coverage, policy audit, achievements |
 | `/characters` | `CharactersPage` | Character inspector, six expressions, selection, SVG/sheet/JSON downloads |
+| `/generator` | `GeneratorPage` | Procedural content lab: topic/skill targeting, seeded operators, themes, formats, live verified preview and JSON export |
 | `/library` | `LibraryPage` | Paste/text-file ingestion, document list, lexical passage search |
 | `/tutor` | `TutorPage` | Full-screen persistent chat, provider state, thinking/progress, stop/cancel |
 | `/settings` | `SettingsPage` | Provider, theme, companion, goal, exports, deletion, Capacitor hints |
@@ -233,7 +244,7 @@ Nested subject/topic selection uses reusable `StudyCatalog`/`CatalogDialog` comp
 
 **Orbital navigation — `components/layout/OrbitalNav.tsx`**
 
-- Uses the nine primary entries in `NAV_ITEMS`.
+- Uses the ten primary entries in `NAV_ITEMS`, including the procedural content lab.
 - Hold for 190 ms to open the arc, sweep toward a destination, release to navigate.
 - Angular proximity selects a destination; radius changes at mobile/tablet/desktop breakpoints.
 - Tap toggles the same menu. Keyboard activation, arrow-key focus movement, Escape, menu roles, and current-page semantics remain available.
@@ -246,6 +257,12 @@ Nested subject/topic selection uses reusable `StudyCatalog`/`CatalogDialog` comp
 - Uses a native dialog, keyboard arrows/Enter/Escape, and `aria-activedescendant`.
 - It is navigation/search, not a natural-language command executor.
 
+**Command rail — `components/layout/AppShell.tsx`**
+
+- Desktop layouts use a persistent icon rail with active-route energy markers, hover/focus labels and a direct AI-tutor action.
+- Mobile/tablet layouts hide the rail and preserve the top bar plus orbital navigation.
+- Immersive tutor and focused lesson routes hide all ordinary chrome.
+
 **Other shell primitives**
 
 - `navigation.ts`: active-route resolution.
@@ -255,129 +272,120 @@ Nested subject/topic selection uses reusable `StudyCatalog`/`CatalogDialog` comp
 
 ### 3.5 Visual/accessibility architecture
 
-- `src/styles.css` and `src/learning.css` hold global tokens and feature styling; there is no CSS-in-JS runtime or component CSS module system.
-- Absolute dark is the default; an optional light theme is restored from `tt_theme_v1`.
-- Character color is the deliberate exception to the otherwise neutral interface.
+- `src/styles.css`, `src/learning.css` and `src/futuristic.css` hold global tokens and feature styling; there is no CSS-in-JS runtime or component CSS module system.
+- The Prism visual system uses flat violet-dark or soft-light surfaces, 1px borders and a pink-led multicolor palette, a grouped desktop sidebar and a persistent mobile tab bar. It deliberately contains no decorative gradient declarations.
+- A light spectrum theme is restored from `tt_theme_v1`; the same structure and motion apply in both themes.
 - The app includes visible focus styles, skip link, semantic dialogs/menus, responsive layouts, `prefers-contrast: more`, and `prefers-reduced-motion` handling.
-- Space Grotesk and JetBrains Mono are loaded from Google Fonts with local/system fallbacks.
+- Route transitions, staged surfaces, orbital navigation, path feedback and tactile assessment states provide motion without changing the underlying navigation or assessment contracts.
 
 ---
 
-## 4. Curriculum and educational content model
+## 4. Curriculum, skill graph, and educational content
 
 ### 4.1 Actual content inventory
 
-The values below were derived from the current `SUBJECTS`, `ALL_TOPICS`, `LEARNING_OBJECTIVES`, and `QUESTION_BANK`, not from product plans.
+The current inventory is derived from `SUBJECTS`, `ALL_TOPICS`, `SKILLS`, and `QUESTION_BANK`:
 
-| Subject ID | Qualification / label | Topics |
-| --- | --- | ---: |
-| `igcse-maths` | IGCSE · Mathematics · Cambridge 0580 | 5 |
-| `igcse-cs` | IGCSE · Computer Science · Cambridge 0478 | 5 |
-| `igcse-physics` | IGCSE · Physics · Cambridge 0625 | 4 |
-| `igcse-chemistry` | IGCSE · Chemistry · Cambridge 0620 | 4 |
-| `ged-maths` | GED · Mathematical Reasoning | 4 |
-| `ged-science` | GED · Science | 4 |
-| `ged-rla` | GED · Reasoning Through Language Arts | 4 |
-| **Total** | **7 subjects** | **30 topics** |
+| Subject ID | Qualification / label | Topics | Authored skills |
+| --- | --- | ---: | ---: |
+| `igcse-maths` | IGCSE · Mathematics · Cambridge 0580 | 5 | 25 |
+| `igcse-cs` | IGCSE · Computer Science · Cambridge 0478 | 5 | 25 |
+| `igcse-physics` | IGCSE · Physics · Cambridge 0625 | 4 | 20 |
+| `igcse-chemistry` | IGCSE · Chemistry · Cambridge 0620 | 4 | 20 |
+| `ged-maths` | GED · Mathematical Reasoning | 4 | 20 |
+| `ged-science` | GED · Science | 4 | 20 |
+| `ged-rla` | GED · Reasoning Through Language Arts | 4 | 20 |
+| **Total** | **7 subjects** | **30 topics** | **150 skills** |
 
-There are **150 learning objectives** (one per topic key point) and **100 reference questions** in `QUESTION_BANK`: three legacy multiple-choice questions per topic plus supplemental structured-question examples.
+`QUESTION_BANK` contains 100 reference questions used by exports, tests, older saved records, and the mistake notebook. Live lesson, quiz, revision, and exam sessions use generated items. `LEARNING_OBJECTIVES` remains only as a compatibility projection of the skill graph; it is no longer a key-point-derived learning model.
 
-### 4.2 Base source model — `src/data/curriculum.ts`
+### 4.2 Lesson resources versus learning contracts
 
-`Subject` contains:
+`src/data/curriculum.ts` remains the editable source for presentation resources:
 
 ```text
-id, board, name, code, icon, color, description, topics[]
+Subject: id, board, name, code, icon, color, description, topics[]
+Topic:   id, title, summary, keyPoints[], formulas[], example, quiz[]
 ```
 
-`Topic` contains:
+Those fields provide lesson prose, worked examples, RAG text, reference questions, and catalogue content. They are **not** the adaptive learner model. In particular:
+
+- `keyPoints` never become mastery objectives.
+- `topic.quiz` is not the live practice generator.
+- Lesson completion is instructional progress, not evidence of mastery.
+- A topic can have several independently assessable skills.
+
+This separation is intentional: instructional resources can be revised without changing stable skill IDs or invalidating learner evidence.
+
+### 4.3 Versioned skill graph — `src/domain/learning/skills.ts`
+
+`SKILL_GRAPH_SCHEMA_VERSION = 1`. Every `SkillDefinition` contains:
 
 ```text
-id, title, summary, keyPoints[], formulas[], example, quiz[]
+SkillDefinition
+├─ id, slug, version, qualification, subjectId, topicId
+├─ title
+├─ performance          observable, independently assessable performance
+├─ teachingFocus        short instructional focus
+├─ prerequisites[]      stable skill IDs, possibly across topics
+├─ misconceptions[]     id, label, remediation
+├─ blueprints[]         task contracts
+├─ mastery              explicit evidence requirements
+└─ provenance           package/version/origin/review/source metadata
 ```
 
-`example` is an authored worked example (`question`, `working[]`, `answer`). `quiz` is a legacy fixed multiple-choice bank. `ALL_TOPICS` flattens subjects into `{ subject, topic }` pairs used throughout the app.
-
-This file remains the editable content source for lessons, RAG, flashcards, objectives, and reference questions. It is not fetched from a CMS and is not a runtime-importable JSON package.
-
-### 4.3 Derived registry — `src/data/curriculum-registry.ts`
-
-The registry projects base content into stricter educational contracts.
-
-**Curriculum structures**
-
-- `LearningObjective`: stable `id`, `topicId`, statement, order.
-- `CurriculumLesson`: ID, topic, objective IDs, stage list.
-- `CurriculumUnit`: ID, title, topic/objective references.
-- `CurriculumPackage`: schema version, qualification/board/subject metadata, syllabus year/period, source references, review status, authoring decision, units.
-- `AssessmentQuestion`: discriminated union of seven question types.
-- `QuestionResponse`: matching response union.
-
-**Stable ID rules**
+A `TaskBlueprint` has a stable ID, task kind (`retrieval`, `procedural`, `application`, or `discrimination`), allowed formats, difficulty bounds, an independent-scorability flag, and an evidence requirement. Default blueprints are:
 
 ```text
-objective:  <topicId>-lo-<keyPointIndex + 1>
-question:   <topicId>-q-<legacyQuizIndex + 1>
-generated:  generated:<topicId>:<sanitizedSeedSuffix>:<index>:<templateId>
+<skillId>.retrieval
+<skillId>.procedural
+<skillId>.application
+```
+
+Mastery requirements include minimum independent successes, distinct items, delayed recalls, difficulty, target success probability, and retention target. These requirements are consumed by the learner model; they are not descriptive text alone.
+
+`validateSkillGraph()` checks duplicate IDs, topic/subject consistency, performance completeness, independently scorable blueprints, evidence requirements, provenance, missing prerequisites, cycles, and topic coverage. It validates the authored graph, not official syllabus alignment.
+
+**Stable IDs**
+
+```text
+skill:      <topicId>.<skill-slug>
+blueprint:  <skillId>.<blueprint-kind>
 package:    curriculum-<subjectId>-v1
-lesson:     lesson-<topicId>
-unit:       <subjectId>-unit-core
+generated:  generated:<topicId>:<sanitizedSeedSuffix>:<index>:<templateId>
 ```
 
-**Derived collections and helpers**
+IDs must remain stable when lesson prose changes. `migrateLegacyObjectiveId()` maps historical `<topicId>-lo-<n>` IDs conservatively to the topic's authored skills for migration only.
 
-- `CURRICULUM_PACKAGES`
-- `LEARNING_OBJECTIVES`
-- `LESSONS`
-- `QUESTION_BANK`
-- `findQuestion`, `findObjective`, `questionsForTopic`, `questionsForSubject`, `objectivesForTopic`
-- `validateQuestion`, `validateQuestionBank`
-- `exportCurriculumBundle()`
+### 4.4 Provenance and verification are deliberately incomplete
 
-### 4.4 Verification is deliberately incomplete
-
-Every current package has:
+Each skill records original authorship and an explicit review state:
 
 ```text
 schemaVersion: 1
-version: "authored-v1"
-syllabusYear: null
-applicableExaminationPeriod: null
-sourceReferences: []
-contentReviewStatus: "unverified"
-authoringDecision: original content; official syllabus alignment pending document-level review
+packageId: curriculum-<subjectId>-v1
+origin: original-authored
+syllabusVerification: pending
+sourceReferenceIds: []
 ```
 
-Generated and reference questions are likewise `unverified` with empty source references. `validateQuestion` enforces structural integrity; it does **not** prove official syllabus alignment, pedagogical quality, or external factual correctness. A question marked `verified` must have at least one source reference, but no current question/package is promoted to verified.
+Curriculum packages likewise use `syllabusYear: null`, `applicableExaminationPeriod: null`, empty source references, and `contentReviewStatus: "unverified"`. Generated and reference questions are unverified with empty source references.
 
-Do not invent an exam year, paper specification, grade boundary, or official source to fill these fields. Add reviewed source metadata only after real document-level verification.
+`validateQuestion` proves structural integrity. It does not prove official alignment or external factual correctness. Do not invent an examination year, paper specification, grade boundary, or official source. Promote content to `verified` only after real document-level review and source metadata.
 
-### 4.5 Hierarchy: implemented shape versus missing detail
+### 4.5 Registry projections — `src/data/curriculum-registry.ts`
 
-The requested conceptual hierarchy is partially represented:
+The registry projects authored content into application-facing contracts:
 
-```text
-qualification / board
-  → subject
-    → one generated “Core learning sequence” unit
-      → topic
-        → key-point-derived learning objectives
-          → derived lesson stages
-            → generated/reference questions
-```
+- `CURRICULUM_PACKAGES`: versioned qualification/board/subject/unit/topic/skill packages.
+- `LEARNING_OBJECTIVES`: deprecated compatibility view over `SKILLS`.
+- `LESSONS`: topic resources with `skillIds` and `instructionalModel: "adaptive-v1"`.
+- `QUESTION_BANK`: reference questions with stable `skillId` targets.
+- `exportCurriculumBundle()`: schema version, skill-graph version/errors, packages, skills, lessons, and reference questions.
 
-Important limitations:
-
-- There is no separate syllabus-version entity beyond package metadata.
-- There is one generated unit per subject; units are not independently authored.
-- There is no prerequisite graph. Recommendations use topic order and the immediately previous topic within a subject as a heuristic.
-- `LESSONS` describes eight stages, but `LearnPage` uses its own matching `LESSON_STAGES` constant rather than reading `LESSONS`.
-- Lesson exercises are selected from a generated session by array position; stages do not have independently authored exercise IDs.
-- `topic.quiz` remains for exports, tests, and resolving older saved questions. Live lessons, quizzes, revision, and examinations use the generator.
+`AssessmentQuestion` is a discriminated union of seven formats. All questions share stable qualification/subject/topic/skill IDs, optional blueprint and policy version, difficulty 1–5, prompt, explanation, hints, estimated seconds, marks, source references, verification status, and an independent answer contract for generated items.
 
 ### 4.6 Question schema and validation
-
-All seven types share `id`, qualification, subject/topic/objective IDs, difficulty 1–5, prompt, explanation, hints, estimated seconds, marks, source references, and verification status.
 
 | Type | Type-specific answer data |
 | --- | --- |
@@ -389,25 +397,31 @@ All seven types share `id`, qualification, subject/topic/objective IDs, difficul
 | `matching` | `prompts[]`, `options[]`, `correctMatches[]` |
 | `ordering` | `items[]`, `correctOrder[]` |
 
-`validateQuestion` checks identifier/prompt/objective/topic/subject/board relationships, whole positive marks, difficulty range, explanation, hints, verification/source consistency, option bounds, numeric finiteness/tolerance, and matching/ordering shape. `validateQuestionBank` additionally rejects duplicate IDs.
+`validateQuestion` checks identifier and graph relationships, marks, difficulty, blueprint existence and allowed format, explanation, hints, verification/source consistency, answer bounds, numeric finiteness/tolerance, and matching/ordering shape. `validateQuestionBank` adds duplicate-ID detection.
 
-Validation is a publication gate, not a proof of answer correctness. Semantic objective alignment still depends on generator discipline and tests.
+Generated items also pass `validateIndependentAnswer()`: an answer contract must agree with the serialized key, reconstruct a full-credit response through the deterministic marker, and ensure a deliberately wrong response does not receive full credit.
 
 ---
 
-## 5. Profile-driven generation
+## 5. Adaptive generation and policy architecture
 
 ### 5.1 Main files
 
 | Path | Responsibility |
 | --- | --- |
-| `lib/generation/question-generator.ts` | Session/exam orchestration, objective targeting, difficulty, requested type, validation gate |
-| `lib/generation/question-utils.ts` | Seed hashing/RNG, IDs, question constructors, distractor utilities |
-| `lib/generation/math-generator.ts` | Specialized number, algebra, geometry, trigonometry, statistics generation |
-| `lib/generation/cs-generator.ts` | Data representation, algorithms, programming, Boolean logic |
-| `lib/generation/science-generator.ts` | Physics, chemistry, scientific method, selected GED physical science |
-| `lib/generation/concept-generator.ts` | Curriculum-grounded fallback questions from objectives/key points |
-| `features/learning/profile.ts` | Learner-profile derivation from saved evidence/preferences |
+| `domain/learning/skills.ts` | Versioned skill graph, prerequisites, blueprints, mastery requirements, provenance |
+| `domain/learning/model.ts` | Bayesian acquisition, uncertainty, half-life retention, evidence-level requirements |
+| `domain/learning/policy.ts` | Candidate generation, expected gain, constraints, session planning, decisions |
+| `domain/learning/lesson-policy.ts` | Evidence-branching instructional sequence |
+| `lib/generation/question-generator.ts` | Session/exam orchestration and publication gates |
+| `lib/generation/infinite-generator.ts` | Seeded operator pipeline: scenario synthesis, format morphing, transfer extension, dual-task fusion and expression trees |
+| `lib/generation/independent-validation.ts` | Independent answer-contract verification before publication |
+| `lib/generation/question-utils.ts` | Seeded RNG, IDs, question constructors, distractors |
+| `lib/generation/math-generator.ts` | Mathematics specialists registered by skill prefix/ID |
+| `lib/generation/cs-generator.ts` | Computer Science specialists registered by skill ID |
+| `lib/generation/science-generator.ts` | Physics, chemistry, and science specialists |
+| `lib/generation/concept-generator.ts` | Skill-contract generation for qualitative subjects |
+| `features/learning/profile.ts` | Learner-profile projection over canonical evidence |
 
 ### 5.2 Public generation API
 
@@ -418,139 +432,154 @@ generateLearningSession({
   topicId,
   profile,
   seed,
-  count?,          // default profile.questionCount, clamped to 1–12
-  mode?,           // "lesson" | "quiz" | "revision" | "exam"
+  count?,             // default profile.questionCount, clamped to 1–12
+  mode?,              // "lesson" | "quiz" | "revision" | "exam"
+  requiredSkillIds?,  // policy/retention evidence constraints
+  variation?,         // { mode?, auto?, operators?, theme?, scenarioOverride?, format? }
+})
+
+generateQuestionForTarget({
+  topicId,
+  skillId,
+  profile,
+  seed,
+  index?,
+  difficulty?,
+  blueprintId?,
+  type?,
+  policyDecision?,
+  variation?,
 })
 
 generateExamSession({
   subjectId,
   profile,
   seed,
-  count?,          // default 10; at least one per topic; maximum 20
+  count?,             // default 10; at least one per topic; maximum 20
+  variation?,
 })
 ```
 
-`GeneratedLearningSession` includes `id`, `seed`, `generatedAt`, topic/subject/qualification, questions, target objective IDs, human-readable reasons, a profile summary, and the actual difficulty range. `GeneratedExamSession` embeds questions, reasons, and profile summary.
+Sessions contain `targetSkillIds`, compatibility `targetObjectiveIds`, versioned `policyDecisions`, human-readable reasons, a profile summary, actual difficulty range, estimated workload seconds and `variationMode`. Every adaptive question can carry the exact decision that selected it. `generateQuestionForTarget` supports direct lesson/mastery-check targets without allowing topic-ID dispatch.
+
+`variation` controls the procedural pipeline. The default `"infinite"` mode auto-composes compatible operators with seeded randomness. `"standard"` exposes base specialist items. Callers may also provide an explicit operator list, a sanitized theme/scene, a requested response format, or deterministic seeds. No LLM is involved in this variation layer.
 
 ### 5.3 Learner-profile inputs
 
-`buildLearnerProfile(snapshot, preferences, now)` derives:
+`buildLearnerProfile(snapshot, preferences, now)` exposes separate signals rather than one opaque level:
 
-- Qualification and daily XP goal from preferences.
-- Accuracy over the last 30 attempts using partial marks.
-- Independence: fraction of recent attempts with zero hints.
-- Hint reliance and median answer time.
-- Average recent difficulty and a challenge level from 1–5.
-- Objective and topic mastery for the whole catalogue.
-- Due, weak, unresolved-mistake, and recently practiced objective IDs.
-- Recent question IDs and recent prompt text.
-- Strength/focus topic IDs.
-- Preferred question-type order based on challenge level.
-- Session question count, derived from daily goal and clamped to 4–8.
+- Per-skill posterior state (`skillStates`), success estimate, confidence, and recall.
+- Topic and subject aggregates for display only.
+- Due, weak, unresolved-mistake, recent-skill, recent-question, and recent-prompt IDs.
+- Recent accuracy, independence, hint reliance, and median response time.
+- Evidence coverage and secure-skill count.
+- Qualification and daily goal.
+- Session workload (`questionCount`, derived from the daily goal and clamped to 4–8).
+- Generator-facing preferred formats and actual profile version.
 
-The challenge level starts at 2 with fewer than three recent attempts, then adjusts for recent accuracy, independence, and average difficulty. It is evidence-derived rather than a manually selected level.
+Qualification is profile metadata and a UI default; the caller's topic/subject still scopes generation.
 
-**Boundary:** `qualification` is profile metadata and influences UI defaults; generation itself is scoped by the caller’s `topicId` or `subjectId`. It is not an independent authorization/filter that prevents generating another subject.
+### 5.4 Candidate policy and session planning
 
-### 5.4 Learning-session algorithm
+`rankLearningCandidates()` evaluates authored skills using the learner model. For each skill it computes:
 
-1. Resolve the topic through `ALL_TOPICS`; reject unknown topics.
-2. Derive `count` and create one seeded PRNG (`mulberry32`-style state update after FNV-1a seed hashing).
-3. Rank all objectives for the topic with `objectiveScore`:
-   - Base `100 - mastery`.
-   - `+70` for an unresolved-mistake objective.
-   - `+55` for a due objective.
-   - `+40` for a weak objective.
-   - `-18` for a recently practiced objective.
-   - `+20` when objective mastery is zero.
-   - A small deterministic seed/objective tie-breaker.
-4. Repeat the ranked objective list to fill the requested count.
-5. For each item:
-   - Start from `profile.challengeLevel`.
-   - Lower one level when existing mastery is 1–39; raise one at 85+.
-   - Add seeded variation from `[-1, 0, 0, 0, 1]` and clamp to 1–5.
-   - Choose a requested question type from the profile’s preferred order, rotating by index and normally avoiding the previous type.
-   - Build a `GenerationContext` with subject, topic, objective, difficulty, type, seed, index, RNG, and profile.
-6. Run specialized generators, accepting the first result with no `validateQuestion` errors. Exceptions/invalid outputs are skipped.
-7. If no specialized result is valid, generate a concept question and require it to validate. If even that fails, throw; there is no unvalidated publication path.
-8. Re-roll up to three times when a prompt duplicates another prompt in the session or appears in `profile.recentPrompts`. Finite conceptual banks may still repeat after retries.
-9. Run `validateQuestionBank` on the full set, derive actual objective/difficulty metadata, and return the session.
+- Prerequisite readiness and unmet prerequisite IDs.
+- Acquisition gap and posterior uncertainty.
+- Retention risk from the current half-life state.
+- Diversity need from distinct prior items.
+- Recency penalty.
+- Expected learning gain and a deterministic seed tie-breaker.
+- An action (`lesson`, `guided-practice`, `practice`, `revision`, `challenge`, or `exam`), reason, route, and evidence summary.
 
-`recentQuestionIds` and `recentPrompts` are profile fields, but only prompts are used for exclusion. Generated IDs are not a global uniqueness mechanism across separate sessions.
+`planSessionTargets()` then applies constraints while filling a session:
 
-### 5.5 Specialized generators and fallback
+1. Required evidence skills are honored first, subject to session capacity.
+2. Expected-gain ranking chooses the next action.
+3. Repeated use of one skill incurs an explicit diversity penalty.
+4. Consecutive repetition incurs a separate penalty.
+5. Recent evidence reduces immediate reselection.
+6. Task kind selects a retrieval/procedural/application blueprint.
+7. Difficulty targets an approximately 75% latent-success band and is clamped to the blueprint's bounds.
+8. Requested question formats are constrained by both blueprint and registered generator capability.
+9. Session workload records task count and transparent estimated minutes from per-task estimates.
 
-| Dispatcher | Topics handled directly |
-| --- | --- |
-| `generateMathQuestion` | `m-numbers`, `g-fractions`, `m-algebra`, `g-algebra`, `m-geometry`, `g-geometry`, `m-trig`, `m-stats`, `g-data` |
-| `generateComputerScienceQuestion` | `cs-data`, `cs-algorithms`, `cs-programming`, `cs-logic` |
-| `generateScienceQuestion` | `p-motion`, `p-energy`, `p-electricity`, `p-waves`, `c-atoms`, `c-acids`, `c-organic`, `gs-method`, and selected `gs-physical` objectives |
-| `generateConceptQuestion` | Fallback for all other topics and for specialized branches that choose conceptual content |
+Every `PolicyDecisionRecord` stores policy version, selected skill/action, reason, constraints, and the top candidate scores with expected gain, success, recall, confidence, unmet prerequisites, and session constraint notes. It is persisted with assessment events.
 
-Concept generation can produce multiple-choice, multiple-select, true/false, or matching questions using real objective statements and key points from other topics as distractors. Topics without a specialized branch—for example RLA, `c-bonding`, `cs-systems`, `gs-life`, and `gs-earth`—therefore still receive generated, curriculum-grounded questions rather than fixed demo prompts.
+### 5.5 Generation is skill-based, not topic-dispatched
 
-**Type request is not a guarantee.** `questionTypeFor` requests a type, but each specialized function decides what it can construct:
+Specialist registrations are keyed by stable skill IDs/prefixes:
 
-- `numericByRequestedType` returns multiple-choice only when requested; otherwise it returns numeric.
-- Boolean CS generation supports multiple-choice, short-text, and true/false.
-- Concept generation handles multiple-select, true/false, matching, and otherwise multiple-choice.
-- There is no live ordering-question constructor, even though the schema, renderer, evaluator, and reference bank support ordering.
+- Mathematics prefixes cover IGCSE and GED number, algebra, geometry, trigonometry, statistics/data.
+- Computer Science prefixes cover data, algorithms, programming, logic, and systems.
+- Science registrations cover physics, chemistry, and GED science skills.
+- Qualitative skills use the authored performance graph and never a lesson paragraph as a mastery objective.
 
-Consequently a profile can request `ordering` or another unsupported format and receive a different valid format. Do not describe every requested format as honored.
+If a skill is registered to a specialist, the specialist must produce that exact skill. A generic concept item cannot silently replace it. `generateValidated()` verifies the returned skill ID before publication.
 
-### 5.6 Validation and fail-closed behavior
+Freshness retries keep the policy-selected skill and blueprint. They vary seeded parameters and, where allowed, format; they do not silently assess a different performance to avoid a repeated prompt.
 
-Every candidate is checked before use and the full session is checked again. This blocks malformed options, missing objectives, invalid marks/difficulty, missing hints/explanations, cross-subject IDs, and duplicate session IDs.
+### 5.5.1 Open-ended operator pipeline
 
-The generator does not independently prove that a generated prompt’s answer is pedagogically correct. The current broad test exercises the question’s own stored answer through the deterministic evaluator; structural checks and self-consistency are stronger than semantic review.
+`infinite-generator.ts` composes transformations after specialist generation rather than replacing the curriculum or assessment model:
+
+| Operator | Variation mechanism | Correctness boundary |
+| --- | --- | --- |
+| `scenario` | Seeded actor/setting/object/mission synthesis plus optional sanitized theme/scene | Framing changes only; task and answer key stay intact |
+| `representation` | Numeric, multiple-choice and true/false format morphing | Only blueprint-allowed formats with an exact answer-contract equivalent |
+| `extension` | Parameterised scale/shift transfer after a numerical solution | Unitless numerical tasks only in automatic composition |
+| `fusion` | Combines two generated numerical results from the same skill | Unitless numerical tasks; source IDs and marks are retained |
+| `expression` | Recursive expression-tree generation for order of operations | Evaluated by the generator and independently re-marked before publication |
+
+The pipeline records a descriptive `generationTrace` (engine, seed, operators, base/source IDs and scenario label). Traces are never used as answer keys. Each transformed candidate must pass the same publication gate; an incompatible transformation is skipped or fails closed to the already validated base. Unit-bearing quantities are not automatically fused or shifted. This gives effectively unbounded seeded variation while preserving curriculum alignment and deterministic marking.
+
+`features/generator/GeneratorPage.tsx` exposes the pipeline as the Content Lab with live previews, answer reveals and verified JSON export.
+
+### 5.6 Difficulty, format, and independent answer validation
+
+Difficulty is derived from learner ability, blueprint bounds, and retention state—not random challenge levels. Format selection rotates deterministically within allowed formats and avoids the immediately previous format where possible.
+
+Publication is fail-closed:
+
+1. Generate with the registered specialist or skill-contract generator.
+2. Require the requested skill ID.
+3. Run `validateQuestion()` and the task-blueprint contract.
+4. Run `validateIndependentAnswer()`:
+   - answer verification agrees with the serialized answer key;
+   - reconstructed correct response receives full deterministic credit;
+   - deliberately wrong response does not receive full credit.
+5. Throw if any check fails. There is no fallback to an unvalidated item.
+6. Validate every procedural transformation independently; skip an unsafe optional transform and fall back to the validated base item rather than publishing a damaged assessment.
+
+An exhaustive generation contract test crosses every skill, blueprint, difficulty band, and multiple seeds (more than 5,000 generated instances) and runs the same publication checks.
 
 ### 5.7 Determinism and reproducibility
 
-- `hashSeed` + `seededRandom` make the same seed, profile, topic, count, and code path reproduce the same question IDs and prompts.
-- Fresh UI seeds use `Date.now()` plus `Math.random()`, so normal retries produce fresh content.
-- Question IDs include a sanitized/truncated seed suffix plus item index and template ID.
-- Sessions remain stable while mounted even though answering updates the profile, because the lesson/quiz `useMemo` dependencies intentionally exclude the changing profile.
-- A reload or newly mounted screen creates a new seed. The seed is **not** stored in the URL or a persistent session index, so the UI does not offer seed replay.
-- `generatedAt` naturally differs between runs even when question content is reproduced.
-- Re-rolls and provider code changes can alter what a seed produces; reproducibility is not a cross-version content compatibility guarantee.
+- FNV-1a seed hashing feeds a seeded PRNG.
+- The same seed, learner state, blueprint, and generation path produce the same questions.
+- New session seeds produce fresh parameters.
+- The session orchestrator avoids recent prompt text and duplicate prompt/format signatures.
+- Generated question IDs include topic, seed, index, and template.
+- `Date.now()` supplies session metadata/nonce when callers request a fresh session; it is not a hidden difficulty input.
 
 ### 5.8 Examination composition
 
-`generateExamSession`:
+`generateExamSession()` starts with subject-wide policy candidates, applies a coverage constraint so every topic receives an item, then allocates remaining slots by expected value with repetition and concentration penalties. It creates per-topic adaptive sessions, shuffles with the exam seed, and returns exactly the requested bounded count.
 
-1. Resolves the subject.
-2. Ranks topics by low mastery plus due/mistake weighting based on objective-ID prefixes.
-3. Allocates one question per topic, then distributes remaining slots round-robin through the ranked topic list.
-4. Calls `generateLearningSession` per topic with a topic-specific seed.
-5. Shuffles all questions with the exam RNG and slices to the requested count.
-
-The UI requests ten questions. The actual count is clamped to at least the number of subject topics and at most 20. It is a generated original practice paper, not an official board paper.
+The exam uses original generated practice under a generic 15-minute timer. It is not an official board paper or grade-boundary simulation. Every question retains its skill target and policy decision.
 
 ### 5.9 Where generated content is used
 
-| Surface | Generation behavior |
-| --- | --- |
-| Lesson | Five questions per topic/session. Demonstration uses index 4, guided 0, independent 1, application 3, assessment `min(2, last)` |
-| Quiz | One profile-generated set, default count from profile; retry generates a new seed/set |
-| Revision | Same `QuizRunner` with `mode=revision`; fresh retrieval values and `revision` attempt source |
-| Examination | Ten requested questions across subject topics; stable only after `startExam` stores them in page state |
-| Mistake notebook | Does not generate a new variation; retries the exact saved question snapshot/reference |
-| Flashcards | Not generated by this engine; derived from topic key points/formulas |
-
-Lesson, quiz, and exam views expose “Why these questions?”/profile explanations based on session reason strings. Reasons describe objective targeting, mistakes, due retrieval, weak areas, profile accuracy/independence, and fresh-value generation.
+- **Learn:** `buildLessonPlan()` selects skill-specific model/guided/independent/mastery targets; `generateQuestionForTarget()` renders each target with its policy decision.
+- **Quiz:** `generateLearningSession()` builds a profile-constrained set; “Why these questions?” exposes reasons and policy version.
+- **Smart review:** the same generator runs in the internal `revision` mode with due/retention constraints and fresh items; there is no separate Revision screen.
+- **Mistakes:** the saved question snapshot is retried with deterministic marking.
+- **Exam:** `generateExamSession()` samples the subject under coverage/policy constraints.
 
 ### 5.10 Persistence of generated content
 
-There is no standalone generated-session database. Persistence happens through learning evidence:
-
-- Every attempt stores question ID, type, correctness/marks, answer and correct-answer labels, hints, duration, difficulty, source, generated flag, and prompt snapshot.
-- An incorrect question stores a full `question` snapshot on `MistakeRecord`.
-- An `ExamResult` stores generated `questions`, responses, flags, marks, and timing.
-- A quiz session’s seed, reasons, profile summary, and unanswered set are not persisted as a reusable session.
-- Reloading the mistake notebook can retry a generated question even though it is no longer in the in-memory generated session.
+Attempt events retain the full question and response snapshots, answer labels, score, skill ID, source, duration, hints, policy version, and any attached policy decision. Mistake records retain the generated question for later review. Rebuilding the snapshot therefore preserves deterministic re-marking and auditability even when a later session would generate different values.
 
 ---
-
 ## 6. Deterministic assessment engine
 
 ### 6.1 Evaluation contract
@@ -603,10 +632,12 @@ Results must be finite. The parser does not call `eval`, construct a `Function`,
 - Radio/pressed/selected states and correct/wrong styling.
 - Text numeric and short-answer fields.
 - Matching selects.
-- Ordering with accessible up/down buttons rather than drag-only interaction.
+- Ordering by drag-and-drop with accessible up/down buttons as the non-drag fallback.
 - Disabled/evaluated states and correct-answer indicators.
 
-`EvaluationFeedback` adds the explanation, correct answer when needed, and optional companion reaction. Lesson/quiz/mistake flows call `evaluateResponse` directly and then pass the same result into the learning engine. Exam submission evaluates every response again to build marks and review.
+`EvaluationFeedback` adds the explanation, correct answer when needed, and optional companion reaction. Lesson/quiz/mistake flows call `evaluateResponse` for immediate feedback; `applyAttempt` then re-marks the saved response before appending canonical evidence. Exam submission evaluates every response again to build marks and review.
+
+`validateIndependentAnswer()` is the publication-side companion to this evaluator. It uses the same deterministic marker but requires a separately supplied answer contract, ensuring a generator cannot publish an item merely because its serialized key self-consistently marks itself.
 
 ### 6.5 Assessment boundaries
 
@@ -620,144 +651,166 @@ Results must be finite. The parser does not call `eval`, construct a `Function`,
 
 ## 7. Learner model, adaptation, revision, mistakes, and analytics
 
-### 7.1 Learning snapshot
+### 7.1 Versioned, event-sourced learning snapshot
 
-`features/learning/engine.ts` defines the versioned local learning record:
+`features/learning/engine.ts` defines the local record:
 
 ```text
 LearningSnapshot
-├─ schemaVersion: 1
-├─ objectives: Record<objectiveId, ObjectiveMastery>
-├─ attempts: LearningAttempt[]                 (latest 2,000)
+├─ schemaVersion: 2
+├─ events: LearningEvent[]                 canonical append-only history
+├─ skills: Record<skillId, SkillState>     rebuildable acquisition/retention projection
+├─ attempts: LearningAttempt[]             derived, latest 2,000 for rendering
+├─ policyDecisions: PolicyDecisionRecord[] derived, latest 200
 ├─ mistakes: Record<questionId, MistakeRecord>
 ├─ lessons: Record<topicId, LessonCompletion>
 ├─ lessonXpAwards: topicId[]
 ├─ xpByDate: Record<localDate, xp>
 ├─ totalXp
-└─ examResults: ExamResult[]                   (latest 20)
+└─ examResults: ExamResult[]               latest 20
 ```
 
-`normalizeLearningSnapshot` validates/clamps persisted data and supplies defaults. It is a defensive normalizer, not a general multi-version migration framework.
+Every canonical event has its own `schemaVersion: 1` envelope. The snapshot schema and event schema are versioned independently. `normalizeLearningSnapshot` accepts pre-envelope events as legacy input, upgrades them to event schema 1, rejects unknown future event contracts, and rebuilds all derived state from canonical events. Arbitrary legacy mastery percentages are deliberately discarded.
 
-`ObjectiveMastery` stores attempts, correct/incorrect counts, earned/possible marks, independent attempts, recent boolean results, hints, time, unique question IDs, delayed-recall counters, review stage/interval/due date, successful/failed recalls, and last difficulty.
+`projectLearningEvents(events)` is a deterministic projection. Replaying the same events rebuilds skill state, attempts, mistakes, XP, lessons, policy decisions, and exams. Event IDs are idempotency keys, so duplicate delivery cannot double-count evidence. Canonical events are not truncated; only rendering-oriented attempt/decision projections are bounded.
 
 ### 7.2 Attempt transaction
 
 `applyAttempt(snapshot, input)` is the central pure update:
 
 1. Calls `evaluateResponse` again; callers cannot supply arbitrary marks.
-2. Treats `revision` and `mistake-notebook` sources as delayed-recall evidence.
-3. Updates objective counters and recent results.
-4. Schedules the next review.
-5. Builds the durable attempt, answer labels, question type, generated flag, and prompt snapshot.
-6. Creates/updates a mistake on incorrect answers; resolves an existing mistake on a later correct answer.
-7. Awards XP by difficulty/source/partial credit and updates daily and total XP.
-8. Returns a new snapshot without mutating the input.
+2. Resolves the stable `skillId` from the question, rejecting unknown targets.
+3. Creates a versioned assessment event containing question/response snapshots, answer labels, source, hints, duration, difficulty, policy version, and optional decision.
+4. Updates the per-skill Bayesian acquisition and half-life state from that event.
+5. Creates/updates a mistake on incorrect answers; resolves it on a later correct answer.
+6. Awards XP by difficulty/source/partial credit and updates daily and total XP.
+7. Appends the event and recomputes projections without mutating the input.
 
-`LearningDataContext.recordAttempt` sends this update through the hydration-safe snapshot queue.
+`LearningDataContext.recordAttempt` sends this update through the hydration-safe snapshot queue. Lesson completion is a separate `lesson` event and never modifies skill mastery.
 
-### 7.3 Mastery calculation
+### 7.3 Probabilistic acquisition model
 
-`calculateMastery` is an explainable heuristic, not raw percent correct and not IRT/BKT. Its components are:
+`domain/learning/model.ts` uses an inspectable one-parameter Bayesian item-response update:
 
-| Component | Weight / behavior |
-| --- | --- |
-| Recency-weighted recent correctness | 0.30 |
-| Historical earned/possible marks | 0.18 |
-| Historical accuracy × difficulty factor | 0.18 |
-| Independent correctness | 0.14 |
-| Delayed-recall correctness | 0.12 |
-| Unique-question diversity (capped at five) | 0.08 |
-| Hint penalty | Up to 0.16 subtracted |
+- `theta` is latent ability; `variance` is posterior uncertainty.
+- Prior variance and elapsed-time process noise prevent old evidence from becoming absolute certainty.
+- Item location is derived from difficulty 1–5.
+- A Laplace/Newton update uses score fraction and item information.
+- Hint-assisted evidence has lower weight; repeated copies also have lower weight.
+- Distinct question IDs, independent successes, demonstrated difficulty, and delayed recalls are tracked separately.
+- Partial credit contributes fractional evidence without being counted as a full-correct demonstration.
 
-Additional behavior:
+`estimateMastery()` reports:
 
-- Evidence multiplier grows from 0.5 toward 1 over six attempts.
-- Difficulty factor ranges from 0.72 at difficulty 1 to 1.00 at difficulty 5.
-- A ceiling depends on last difficulty and attempt count.
-- The result is clamped to 0–100 and rounded.
-- Neutral defaults are used when independent/delayed evidence does not yet exist.
-- `recentResults` stores full-correct booleans; partial marks remain represented in historical earned/possible marks.
+- Success probability on a medium-difficulty independent task.
+- Current retrievability and recall probability.
+- A 95% interval and confidence label derived from interval width/evidence count.
+- Evidence counts, half-life, next review, and an evidence level.
 
-**Precision caveat:** delayed recall is source-classified. An immediate retry from the mistake notebook counts as delayed recall just as a scheduled revision does; elapsed time since the previous attempt is not checked. `lastDifficulty` is the latest question’s difficulty, not a long-run average despite local variable names such as `averageDifficulty`.
+No evidence returns zero/not-started rather than a fabricated probability. The UI displays success, confidence, recall, coverage, and instructional completion as separate values.
 
-### 7.4 Spaced repetition
+### 7.4 Evidence-based mastery levels
 
-Review stages use:
+`SkillDefinition.mastery` supplies explicit requirements. A level cannot be reached from an arbitrary weighted score:
+
+- **Emerging:** some evidence exists.
+- **Developing:** at least two observations with probability above the developing band.
+- **Secure:** sufficient evidence count, independent successes, distinct items, demonstrated difficulty, delayed recalls, credible-bound threshold, and current retrievability.
+- **Robust:** stricter evidence and credible-bound requirements plus sustained delayed recall and retrievability.
+
+Repeated copies of one item cannot satisfy diversity. Lesson completion cannot satisfy independent evidence. Analytics subject summaries show secure-skill count and sample coverage alongside success probability rather than relabeling a percentage as mastery.
+
+### 7.5 Per-skill half-life retention
+
+Each skill has its own memory state:
 
 ```text
-0, 1, 3, 7, 14, 30, 60 days
+halfLifeDays, nextReviewAt, successfulRecalls, failedRecalls,
+delayedRecallAttempts, delayedRecallCorrect, lastEvidenceAt
 ```
 
-- Correct: advance a stage; hinted correct answers use half the base interval, minimum one day.
-- Incorrect: move back one stage, interval zero, due in ten minutes.
-- Completing a lesson schedules objectives without an existing next review for one day.
-- `retentionEstimate` is an exponential estimate based on interval and elapsed time.
-- `dueObjectives` / `upcomingObjectives` drive the revision queue.
+- First successful evidence initializes a short half-life.
+- Genuinely delayed successful recalls lengthen the half-life according to elapsed spacing and independence.
+- Failure shortens the half-life and schedules a ten-minute relearning check.
+- Same-session answers do not count as delayed recall.
+- `retrievabilityAt()` uses exponential forgetting: `2^(-elapsedDays / halfLifeDays)`.
+- `reviewDelayMs()` schedules the next review from the skill's retention target rather than a fixed ladder.
+- `nextReviewDue()` honors an explicit relearning/review deadline; retention target is the fallback for older state.
 
-This is an interpretable interval scheduler, not FSRS/SM-2 and not a fitted forgetting model.
+There is no `1, 3, 7, 14, 30, 60` interval sequence. `dueSkills()` and the revision page use the same per-skill schedule. Upcoming reviews, due reviews, success probability, and confidence remain separate displays.
 
-### 7.5 Recommendations
+### 7.6 Adaptive recommendations
 
-`buildRecommendations` produces at most eight topic-deduplicated recommendations:
+`buildRecommendations()` projects the top policy candidates into at most eight topic-deduplicated recommendations. Each includes:
 
-- Due revision has highest priority, increasing with overdue days.
-- Attempted topics below 50 mastery recommend relearning; if the immediately previous topic is weak, it can recommend that prerequisite instead.
-- 50–69 recommends guided practice.
-- 70–84 recommends independent practice.
-- 85+ recommends mixed examination.
-- Untouched topics receive lower-priority start-lesson recommendations.
+- Selected skill/action/route.
+- Policy version and expected gain.
+- Human-readable reason.
+- Success probability, recall probability, confidence, evidence count, and unmet prerequisites.
 
-Each recommendation includes a reason and route. Home shows the primary recommendation plus additional options. Recommendations are global; the home board switch does not filter the recommendation list by qualification.
+Home uses this policy rather than threshold-only topic labels. Smart review recommendations route directly into generated quiz sessions; there is no separate Revision screen. The qualification switch filters review/analytics coverage; global home recommendations still reflect the complete learner state.
 
-### 7.6 Mistake notebook
+### 7.7 Evidence-branching lesson policy
 
-- Keyed by question ID, so repeated errors update one record.
-- Stores first/last wrong timestamps, wrong count, last answer, resolution state, resolution attempts, and a full question snapshot when available.
-- A correct retry resolves it; another later error reopens it.
-- `questionFor(mistake)` uses the embedded snapshot first, then `findQuestion` for older/static questions.
-- Retry uses the same deterministic evaluator and records a `mistake-notebook` attempt.
-- “Ask tutor” passes a help-without-giving-the-answer prompt to `/tutor`.
+`domain/learning/lesson-policy.ts` replaces a fixed lesson-stage list with a plan built from the same policy:
 
-### 7.7 Lessons, XP, streaks, achievements
+1. Performance goal for the selected skill.
+2. Optional prerequisite gate when supporting evidence is insecure.
+3. Optional no-hint diagnostic when existing evidence is uncertain.
+4. Optional instructional model when the learner is new or the model is weak.
+5. Optional guided practice with hint support.
+6. Independent practice without hints.
+7. Optional transfer/application in a new context.
+8. Two-item mastery check.
+9. Evidence summary and half-life next step.
 
-- Lesson completion is also mirrored in legacy `tt_completed_v1` for catalogue progress.
-- First completion awards 20 XP; `lessonXpAwards` prevents farming the same topic after uncomplete/recomplete.
-- Removing completion removes the lesson record but does not revoke XP.
-- Attempt XP is 2 for an incorrect answer, partial XP for partial credit, or `8 + 2×difficulty` plus source bonuses for correct answers.
-- Streaks are based on local calendar days with positive XP; today may be absent while a streak from yesterday remains active.
-- Six achievements are computed from actual lesson count, correct attempts, XP, streak, strong objectives, and exam count.
-- Analytics displays these saved values, not simulated dashboard data.
+A failed mastery check inserts a remediation model and a fresh, lower-difficulty check. Lesson steps carry the policy decision that selected each target. A learner can continue past a prerequisite gate; it is an instructional recommendation, not an arbitrary content lock.
 
-### 7.8 Examination subsystem
+### 7.8 Mistake notebook
 
-`features/exam/ExamPage.tsx` plus `engine.ExamResult` provide:
+- Keyed by question ID; repeated errors update one record.
+- Stores first/last wrong timestamps, wrong count, last answer, resolution state, resolution attempts, and full generated question when available.
+- A correct retry resolves it; a later error reopens it.
+- Retry uses the same deterministic evaluator and appends `mistake-notebook` evidence.
+- “Ask tutor” requests help without giving the answer.
+
+### 7.9 Lessons, XP, streaks, achievements
+
+- Lesson completion is mirrored in `tt_completed_v1` for catalogue progress.
+- First completion awards 20 XP; `lessonXpAwards` prevents farming after uncomplete/recomplete.
+- Removing completion does not revoke XP or assessment evidence.
+- Attempt XP is 2 for an incorrect answer, scaled for partial credit, or `8 + 2×difficulty` plus source bonuses for correct answers.
+- Streaks use local calendar days with positive XP.
+- Achievements use actual lessons, correct attempts, XP, streak, evidence-based secure skills, and exams.
+- Analytics computes these values from projections, not simulated dashboard data.
+
+### 7.10 Examination subsystem
+
+`features/exam/ExamPage.tsx` and `ExamResult` provide:
 
 - Subject selection across all seven subjects.
-- Ten requested generated questions.
-- Fixed 15-minute countdown based on a deadline timestamp.
+- Ten requested generated questions with per-topic coverage and adaptive allocation.
+- Fixed 15-minute deadline-based countdown.
 - Previous/next navigation, question grid, jump to unanswered, flags, answered counts.
 - `beforeunload` warning while active.
 - Automatic submission at zero and explicit finish.
-- One final batch of attempts; duration is distributed evenly across questions.
+- One final batch of assessment events; duration is distributed evenly.
 - Full question/response snapshots, score, percentage, topic breakdown, answer review, and companion reaction.
-- Exam results persist in the learning snapshot (latest 20).
 
-Missing official-exam features include board-specific duration/sections/navigation rules, grade thresholds, calculator/formula-booklet rules, accommodations, paper versioning, resumable in-progress exams, and seed/session metadata in `ExamResult`. Reloading during an active exam loses the in-progress paper and answers.
+Exam results persist in the snapshot (latest 20). Missing official-exam features remain: board-specific rules/timing, grade thresholds, calculator/formula-booklet policies, accommodations, paper versioning, resumable in-progress exams, and seed/session metadata in `ExamResult`.
 
 ---
-
 ## 8. Persistence and data lifecycle
 
 ### 8.1 Storage map
 
 | Data | Mechanism / key | Notes |
 | --- | --- | --- |
-| Learning snapshot | IndexedDB `tutortwin-learning` v1, store `records`, key `learning-snapshot-v1` | Authoritative objectives, attempts, mistakes, lessons, XP, exams |
+| Learning snapshot | IndexedDB `tutortwin-learning` v1, store `records`, key `learning-snapshot-v2` | Canonical events plus rebuildable skill/attempt/mistake/lesson/XP/exam projections; reads v1 for migration |
 | IndexedDB fallback | LocalStorage `tt_idb_fallback_v1:<key>` plus in-memory map | Used when IndexedDB open/read/write/delete fails |
 | Completed topics | LocalStorage `tt_completed_v1` | Legacy/catalogue completion mirror |
 | Best quiz percentages | `tt_quizbest_v1` | Topic best score |
-| Known flashcards | `tt_cards_v1` | Known card IDs |
+| Legacy flashcard data | `tt_cards_v1` | Cleared with local data; the card surface has been removed |
 | Imported documents | `tt_docs_v1` | Full text and chunks |
 | Current AI settings | `tt_settings_v3` | Normalized on read/write; v2 read as migration source |
 | Theme | `tt_theme_v1` | Also read early in `index.html` |
@@ -776,12 +829,13 @@ If IndexedDB is unavailable or an operation fails, reads/writes fall back to Loc
 
 `LearningDataProvider` starts with an empty snapshot and `hydrated=false`. User actions before hydration are queued as update functions, replayed over the loaded snapshot, and then persisted. This prevents an early answer from being overwritten by the initial read.
 
-After hydration, each snapshot change writes the entire snapshot record. This is simple and consistent for a local single-user app, but it is not an append-only event log and does not provide multi-tab conflict resolution.
+After hydration, each snapshot change writes the entire snapshot record. The record's canonical `events` array is append-only and replayable, but the storage mechanism itself replaces one IndexedDB value; it is not a separate append-only database log and does not provide multi-tab conflict resolution.
 
 ### 8.4 Limits and cleanup
 
-- Attempts are truncated to 2,000; exams to 20.
-- Objective aggregates and mistakes retain longer-lived information even after raw attempts fall away.
+- Canonical events are not truncated. Replaying them rebuilds all learning state.
+- Rendering projections retain the latest 2,000 attempts and 200 policy decisions; exams retain the latest 20.
+- Skill aggregates, mistakes, and lessons retain longer-lived information even when older attempts fall out of the rendering projection.
 - Chat normalization retains at most 60 sessions, sorted by update time. Individual conversation length and imported-document size have no explicit application quota.
 - LocalStorage writes fail quietly; imported large libraries can therefore be session-usable but not durable.
 - `clearStudyData` clears learning IndexedDB and known LocalStorage keys, then reloads.
@@ -791,8 +845,8 @@ After hydration, each snapshot change writes the entire snapshot record. This is
 
 Settings can download:
 
-- `tutortwin-learning-record.json`: the current snapshot.
-- `tutortwin-curriculum-v1.json`: packages, objectives, lessons, and reference questions.
+- `tutortwin-learning-record.json`: the current snapshot including canonical events.
+- `tutortwin-curriculum-v1.json`: packages, skill graph, adaptive lesson metadata, and reference questions.
 - Character SVGs, the vector sheet, and cast JSON from the character studio.
 
 There is no UI or API to import a learning-record backup, restore it, import a curriculum package, or merge cloud data. Exports are therefore backup/inspection artifacts, not a complete round-trip migration system.
@@ -938,8 +992,8 @@ The full-screen UI shows elapsed thinking time, safe progress, a stop button, an
 `public/sw.js` uses:
 
 ```text
-SHELL_CACHE   = tutortwin-shell-v4
-RUNTIME_CACHE = tutortwin-runtime-v4
+SHELL_CACHE   = tutortwin-shell-v6
+RUNTIME_CACHE = tutortwin-runtime-v6
 ```
 
 - Precaches root/index, manifest, icons, and the four character assets. Individual cache-add failures are tolerated.
@@ -954,7 +1008,7 @@ Hashed JavaScript/CSS are runtime-cached as requested rather than all listed at 
 
 Available after assets/data are present locally:
 
-- Curriculum browsing, lesson stages, generated practice, deterministic marking, mastery updates, revision, mistakes, examinations, analytics, characters, and curriculum RAG.
+- Curriculum browsing, adaptive lessons, generated practice, deterministic marking, evidence projections, half-life revision, mistakes, examinations, analytics, characters, and curriculum RAG.
 - Local chat history and offline tutor.
 - Lesson completion and learning-record writes.
 
@@ -1019,12 +1073,18 @@ Examples include companion mood based on learning history/due/mistakes, correct/
 
 | Test file | Tests | Coverage |
 | --- | ---: | --- |
-| `src/app/smoke.test.tsx` | 3 | SSR rendering of home, lesson/quiz, revision, mistakes, exam, analytics, settings, characters |
-| `src/lib/generation/question-generator.test.ts` | 5 | Seed repeatability/freshness, difficulty adaptation, mistake targeting, exam composition, all-topic generated validation/marking |
-| `src/features/learning/engine.test.ts` | 8 | Snapshot normalization, mastery evidence/hints, mistakes, scheduling/recommendations, lessons/XP/streak, achievements/exams, mastery ceiling |
+| `src/app/smoke.test.tsx` | 3 | SSR rendering of home, interactive learning path/lesson/quiz, revision, mistakes, exam, analytics, settings, characters |
+| `src/lib/generation/generation-contracts.test.ts` | 1 | Exhaustive skill/blueprint/difficulty/seed publication sweep, 5,000+ independent-answer checks |
+| `src/lib/generation/question-generator.test.ts` | 5 | Seed repeatability/freshness, policy decisions, difficulty adaptation, mistake targeting, exam composition, all-topic generated validation/marking |
+| `src/lib/generation/infinite-generator.test.ts` | 9 | Seeded open-ended scenarios, expression trees, representation/answer preservation, fail-closed transforms, sanitisation, standard/infinite modes, all-topic operator validation |
+| `src/features/learning/engine.test.ts` | 18 | Event replay/migration, schema versions, non-truncated history, policy audit persistence, uncertainty, hints, mistakes, half-life scheduling, lessons/XP/streak, achievements/exams |
+| `src/domain/learning/model.test.ts` | 9 | Bayesian direction/uncertainty, difficulty/hints/repeats, mastery evidence requirements, half-life growth/failure/relearning due time |
+| `src/domain/learning/calibration.test.ts` | 1 | Synthetic latent-ability recovery, Brier score and reliability-bin regression |
+| `src/domain/learning/policy.test.ts` | 6 | Candidate evidence, prerequisites, retention risk, constraints, diversity, required skills, deterministic decisions |
+| `src/domain/learning/lesson-policy.test.ts` | 4 | New/secure learner branching, target-decision audit, deterministic adaptive lesson plans |
 | `src/lib/assessment/evaluator.test.ts` | 5 | Safe math, injection rejection, numeric units/tolerance, multi-select and matching/ordering partial credit |
 | `src/lib/rag.test.ts` | 5 | Tokenization, chunking, curriculum retrieval, reasoning heuristic, cached retrieval over 1,500 paper chunks |
-| `src/data/curriculum-registry.test.ts` | 3 | Stable IDs, all seven types, package verification honesty |
+| `src/data/curriculum-registry.test.ts` | 4 | Stable skill IDs, all seven types, acyclic graph, package verification honesty |
 | `src/data/curriculum.test.ts` | 2 | Unique subject/topic IDs and legacy quiz integrity |
 | `src/features/tutor/chat-history.test.ts` | 5 | History normalization/limits, titles/previews, token reveal behavior |
 | `src/features/tutor/providers.test.ts` | 2 | Provider request construction/error behavior |
@@ -1032,34 +1092,35 @@ Examples include companion mood based on learning history/due/mistakes, correct/
 | `src/features/settings/ai-settings.test.ts` | 3 | Settings normalization/mode behavior |
 | `src/features/characters/characters.test.tsx` | 4 | Character definitions, all 18 SVG states, preference validation, static assets |
 | `src/components/layout/navigation.test.ts` | 1 | Active navigation on nested routes |
-| **Total** | **48** | **13 files** |
+| **Total** | **89** | **19 files** |
 
-The all-topic generation test creates eight questions for each of 30 topics (240 generated instances), validates each against the registry, and marks its stored correct response through the real evaluator. This is self-consistency coverage, not independent mathematical review.
+The exhaustive publication test crosses all 150 skills and their blueprints/difficulty bands with eight seeds per combination. It validates the graph contract, blueprint/format/difficulty, independent answer contract, and deterministic full-credit/wrong-answer behavior. This is substantially stronger than feeding a serialized key back into its own marker, but it is still generated-contract verification rather than independent human pedagogical review.
 
 ### 12.2 Commands run during this review
 
 `npm test`:
 
 ```text
-Test Files  13 passed (13)
-Tests       48 passed (48)
+Test Files  19 passed (19)
+Tests       89 passed (89)
 ```
 
 `npm run build`:
 
 ```text
 tsc --noEmit  → passed
-vite build    → passed, 94 modules transformed
+vite build    → passed
 ```
 
-A production Vite preview was started on port 5174 because port 5173 was already occupied. HTTP checks returned 200 for all primary routes, nested lesson/quiz examples, manifest, service worker, all character SVGs/sheet, and icons. The temporary preview process was then stopped.
+A development Vite preview was started on port 5174. HTTP 200 was returned for `/`, `/learn`, `/learn/subject/igcse-maths`, `/learn/g-fractions`, `/quiz`, `/quiz/g-fractions`, `/generator`, `/tutor`, and `/settings`. Route/SSR tests cover the adaptive UI shell and content lab; interactive browser behavior remains a separate gap.
 
 ### 12.3 Not verified by this review
 
 - Interactive browser behavior, visual layout, touch hold-and-sweep, keyboard flows, animations, or mobile WebView behavior.
 - Actual offline installation/reload in a browser, service-worker upgrade behavior, or an APK build.
 - Live calls to Pollinations or any private provider. Provider tests use mocks/local expectations.
-- Official syllabus accuracy, generated-question semantic correctness across every random seed, or real examination equivalence.
+- Official syllabus accuracy or real examination equivalence.
+- Every possible random seed; the exhaustive suite uses eight seeds per skill/blueprint/difficulty and fails closed at runtime outside that sample.
 - Cross-browser IndexedDB/LocalStorage quota behavior and multi-tab consistency.
 - Performance with thousands of full papers in real browser storage; the RAG test uses 1,500 small synthetic chunks.
 - Accessibility audit beyond source inspection and SSR/unit checks.
@@ -1067,25 +1128,29 @@ A production Vite preview was started on port 5174 because port 5173 was already
 Do not convert these into claims without adding and running the relevant test.
 
 ---
-
 ## 13. Capability status matrix
 
 | Capability | Status | Current reality |
 | --- | --- | --- |
 | Static student web app | **Implemented** | React SPA with lazy routes and static hosting config |
-| GED + IGCSE original curriculum | **Implemented, content unverified** | Seven subjects, 30 topics, 150 objectives; no official source-year verification |
+| GED + IGCSE original curriculum | **Implemented, content unverified** | Seven subjects, 30 topics, 150 authored skills; no official source-year verification |
+| Versioned skill graph | **Implemented** | Prerequisites, misconceptions, task blueprints, evidence requirements, provenance, cycle/coverage validation |
 | Versioned curriculum packages | **Partial** | Schema/version/export exist; no package importer or multi-version loader |
-| Structured lesson stages | **Implemented** | Eight UI stages; lesson metadata and UI stage constants are duplicated |
-| Profile-driven generated practice | **Implemented** | Seeded specialized/concept generation across lessons, quizzes, revision, exams |
-| All requested question formats honored | **Partial** | Schema supports seven; live generation does not guarantee requested type and has no ordering constructor |
+| Adaptive lesson policy | **Implemented** | Evidence-dependent diagnosis, prerequisite, model, guided/independent practice, transfer, mastery checks, remediation |
+| Interactive learning experience | **Implemented** | Winding subject path, focused lesson chrome, directional/route transitions, reveal-based instruction, tactile answers, instant feedback and completion celebration |
+| Profile-driven generated practice | **Implemented** | Seeded skill-targeted generation across lessons, quizzes, revision, exams |
+| Open-ended procedural generation | **Implemented** | Seeded scenario/format/expression/extension/fusion operators, generation traces, fail-closed validation and a user-facing Content Lab |
+| All requested question formats honored | **Partial** | Live generation supports six formats under blueprint constraints; no ordering generator, and specialists may return another allowed format |
+| Independent answer publication gate | **Implemented** | Generated items require a separate answer contract and deterministic full/wrong-answer checks |
 | Deterministic assessment | **Implemented** | Seven types, safe math parser, partial credit, tolerance, no LLM/eval |
 | Rubric/essay/official mark schemes | **Absent** | Short text is exact-match; no human/rubric grading system |
-| Evidence-based learner model | **Implemented heuristic** | Recency, marks, difficulty, independence, hints, diversity, source-based delayed recall |
-| Adaptive recommendations | **Implemented heuristic** | Explainable mastery/due/prerequisite/exam routes |
-| Spaced repetition | **Implemented heuristic** | Fixed expanding intervals and retention estimate; not FSRS/SM-2 |
+| Probabilistic learner model | **Implemented, not externally calibrated** | Bayesian acquisition/uncertainty and distinct-evidence requirements; not a clinically/officially validated psychometric model |
+| Adaptive recommendations | **Implemented** | Prerequisite-aware expected-gain policy with explainable decisions |
+| Spaced repetition | **Implemented, inspectable heuristic** | Per-skill half-life and explicit relearning deadlines; not FSRS or a fitted population model |
+| Event replay and versioned migrations | **Implemented local** | Canonical events, deterministic projections, snapshot v1→v2 migration, event schema envelope |
 | Mistake notebook | **Implemented** | Exact saved question retry and resolution |
 | Examination simulator | **Partial** | Timed original generated practice; fixed generic rules, no official paper specification |
-| Analytics and gamification | **Implemented local** | Derived from real saved activity; no remote cohort analytics |
+| Analytics and gamification | **Implemented local** | Separate success/confidence/recall/coverage/progress values from real saved activity |
 | Two-layer AI tutor | **Implemented** | RAG-first provider orchestration; private auto-routing and optional Deep Mode |
 | Keyless routine tutoring | **Implemented, external dependency** | Pollinations best-effort/rate-limited; offline fallback |
 | Offline curriculum tutoring | **Implemented** | Lexical/topic-based local answer, not a local LLM |
@@ -1109,23 +1174,23 @@ These are observations from the current source, not a claim that every item must
 
 ### 14.1 Correctness and educational integrity
 
-1. **Official verification is outstanding.** Packages and questions intentionally say `unverified`; no official source references, syllabus years, or examination periods are populated.
-2. **Generation type requests are not guaranteed.** Add explicit type-aware dispatch or narrow the profile’s preferred types to what each generator actually supports.
-3. **No live ordering generator exists.** Either add one or stop advertising ordering as a generated format.
-4. **Some synthetic objective remapping is semantically risky.** `gs-physical` changes objective order for specialized science generation while retaining the original objective ID. Review generated prompt/objective alignment and add independent expected-answer fixtures.
-5. **Self-marking tests are not independent truth checks.** Add golden tests that assert known prompt values/answers rather than only feeding the question’s own answer back into the evaluator.
-6. **Delayed recall is source-based, not elapsed-time-based.** Consider recording last-attempt time/interval and only counting genuinely delayed evidence.
-7. **Static lesson completion and evidence mastery are separate signals.** A learner can mark a lesson complete without proving mastery; UI mostly communicates this, but future flows should make the distinction explicit.
-8. **Exam constraints are generic.** Do not imply official GED/IGCSE timing, navigation, or grading until a verified specification is encoded per paper.
+1. **Official verification is outstanding.** Packages, skills, and questions intentionally say unverified/pending; no official source references, syllabus years, or examination periods are populated.
+2. **No live ordering generator exists.** The schema/renderer/marker support ordering, but generated sessions should not claim it until an independently validated constructor is registered.
+3. **Specialist type requests are constrained, not absolute.** Runtime validation prevents out-of-blueprint publication, but a caller requesting an unsupported format may receive another allowed format.
+4. **Qualitative tasks measure recognition of performance contracts.** RLA and other non-specialist skills use authored-performance questions; they do not yet assess full essays, open explanations, or complex constructed performances.
+5. **Independent answer contracts are not human subject review.** They catch key/marker disagreement and some distractor defects, but not every semantic, factual, or pedagogical error.
+6. **The learner model is not empirically calibrated on real learners.** Bayesian updates and half-life growth have synthetic recovery/Brier/reliability regression coverage, but population calibration, fairness analysis, and predictive validation remain future work.
+7. **Exam constraints are generic.** Do not imply official GED/IGCSE timing, navigation, or grading until a verified specification is encoded per paper.
+8. **Home recommendations remain global.** Qualification-specific filtering exists in revision/analytics, but the home recommendation list is not yet filtered by the selected board.
 
 ### 14.2 Persistence and production readiness
 
 1. **No restore path.** Add validated learning/curriculum import with versioning before presenting exports as backups.
-2. **No formal migrations.** `schemaVersion` exists, but normalization defaults missing/old data rather than executing versioned migrations.
-3. **Whole-snapshot writes and no multi-tab coordination.** Consider an operation log, BroadcastChannel, or server sync only when the product needs them.
-4. **Storage quotas are not surfaced.** Large libraries/chats can exceed LocalStorage silently. Move bulky documents/chat out of LocalStorage or report quota failures.
+2. **Migrations are normalization-based.** v1→v2 and legacy event migrations are explicit and tested, but there is no standalone migration runner, dry-run report, or rollback artifact.
+3. **Whole-snapshot writes and no multi-tab coordination.** Canonical events are append-only semantically, but one IndexedDB value is replaced. Consider an operation log, BroadcastChannel, or server sync when needed.
+4. **Storage quotas are not surfaced.** Large event histories/libraries/chats can exceed LocalStorage fallback silently. Move bulky data out of LocalStorage or report quota failures.
 5. **Browser-held provider keys are not production secret management.** Introduce a backend proxy only if private provider support must be exposed publicly.
-6. **No accounts, authorization, cloud backup, audit trail, or per-user server isolation.**
+6. **No accounts, authorization, cloud backup, server audit trail, or per-user server isolation.**
 
 ### 14.3 Retrieval and AI
 
@@ -1141,7 +1206,7 @@ These are observations from the current source, not a claim that every item must
 1. Add browser E2E tests for generated lesson/quiz/exam flows, reload persistence, mistakes, revision, settings, and mobile navigation.
 2. Add an offline test that installs the service worker, revisits deep links offline, and verifies an upgrade.
 3. Add accessibility checks for dialogs, orbital navigation, question types, feedback, and contrast.
-4. Add generation fuzz tests across many seeds/types with independently calculated answers and objective-alignment assertions.
+4. Add golden semantic fixtures and real-user calibration studies in addition to generated-contract sweeps.
 5. Add bundle/performance budgets and measure low-end mobile devices.
 
 ---
@@ -1150,12 +1215,13 @@ These are observations from the current source, not a claim that every item must
 
 ### 15.1 Add a subject or topic
 
-1. Edit `src/data/curriculum.ts` with stable unique IDs, original content, key points, formulas, example, and at least one legacy quiz item.
-2. Decide whether generated questions should use a specialized generator or concept fallback.
-3. Add objective-level generation rules where needed; do not hardcode questions inside a lesson component.
-4. Add/adjust `QUESTION_BANK` supplemental fixtures if a new question format needs coverage.
-5. Run curriculum, registry, generation, and rendering tests.
-6. Update this document’s inventory, generator matrix, and verification claims.
+1. Edit `src/data/curriculum.ts` with stable unique IDs and original lesson resources/examples.
+2. Add stable skills to `SKILL_SEEDS` in `domain/learning/skills.ts`: observable performance, prerequisites, misconception, blueprints, mastery requirements, and provenance.
+3. Register specialist generation by stable skill ID/prefix, or deliberately use the qualitative skill-contract generator. Never dispatch by lesson prose or topic key points.
+4. Add reference fixtures if a new question format needs coverage.
+5. Extend the exhaustive generation contract and graph validation expectations.
+6. Run curriculum, graph, generation, policy, replay, and rendering tests.
+7. Update this document’s inventory, generator matrix, and verification claims.
 
 ### 15.2 Add a question type
 
@@ -1177,11 +1243,12 @@ These are observations from the current source, not a claim that every item must
 
 ### 15.4 Change the learning model or scheduler
 
-1. Add a pure function/test in `features/learning/engine.ts` before changing UI.
-2. Preserve normalization/clamping and deterministic behavior.
-3. Explain which evidence changes and why; update mastery/recommendation descriptions.
-4. Consider existing snapshot compatibility and add a real migration if semantics or shape change.
-5. Avoid silently treating a manual setting as demonstrated mastery.
+1. Put acquisition/retention/policy behavior in `src/domain/learning/` with deterministic unit tests before changing UI.
+2. Preserve canonical event replay; derived projections must be rebuildable from the same events.
+3. Explain which evidence changes and why; update mastery/policy/recommendation descriptions and decision records.
+4. If event or snapshot semantics change, bump the relevant schema and add a migration test against old fixtures.
+5. Never treat lesson completion or a manual setting as demonstrated mastery.
+6. Keep the half-life scheduler, policy constraints, and calibration limitations inspectable.
 
 ### 15.5 Change persistence
 
@@ -1206,11 +1273,13 @@ These are observations from the current source, not a claim that every item must
 | Area | Start here | Then inspect |
 | --- | --- | --- |
 | App startup | `src/main.tsx` | `src/app/App.tsx`, `components/layout/AppShell.tsx` |
-| Curriculum content | `src/data/curriculum.ts` | `curriculum-registry.ts`, `features/learn/LearnPage.tsx` |
-| Generated practice | `lib/generation/question-generator.ts` | `question-utils.ts`, specialized generators, `features/learning/profile.ts` |
-| Deterministic marking | `lib/assessment/evaluator.ts` | `components/assessment/QuestionRenderer.tsx` |
-| Student model | `features/learning/engine.ts` | `LearningDataContext.tsx`, `profile.ts` |
-| Recommendations/revision | `engine.ts` (`buildRecommendations`, `dueObjectives`) | `features/revision/RevisionPage.tsx`, `features/home/HomePage.tsx` |
+| Curriculum resources | `src/data/curriculum.ts` | `curriculum-registry.ts`, `features/learn/LearnPage.tsx` |
+| Interactive learning | `features/learn/LearnPage.tsx` | `LessonExperience.tsx`, `QuestionRenderer.tsx`, `learning.css` |
+| Skill graph | `src/domain/learning/skills.ts` | `model.ts`, `policy.ts`, `lesson-policy.ts` |
+| Generated practice | `lib/generation/question-generator.ts` | `independent-validation.ts`, specialist generators, `features/learning/profile.ts` |
+| Deterministic marking | `lib/assessment/evaluator.ts` | `components/assessment/QuestionRenderer.tsx`, `lib/generation/independent-validation.ts` |
+| Student model | `features/learning/engine.ts` | `domain/learning/model.ts`, `LearningDataContext.tsx`, `profile.ts` |
+| Recommendations/smart review | `domain/learning/policy.ts` (`rankLearningCandidates`, `dueSkills`) | `engine.ts` (`buildRecommendations`), direct quiz-session handoff |
 | Mistakes | `engine.ts` (`applyAttempt`) | `features/mistakes/MistakesPage.tsx` |
 | Examinations | `features/exam/ExamPage.tsx` | `generateExamSession`, `addExamResult`, `evaluateResponse` |
 | Tutor | `features/tutor/tutor.service.ts` | `providers.ts`, `TutorSessionContext.tsx`, `TutorPage.tsx` |
@@ -1218,7 +1287,8 @@ These are observations from the current source, not a claim that every item must
 | Persistence | `lib/storage/indexed-db.ts` | `LearningDataContext.tsx`, `hooks/useLocalStorage.ts` |
 | PWA/mobile | `public/sw.js`, `public/manifest.webmanifest` | `lib/pwa.ts`, `capacitor.config.ts` |
 | Characters | `features/characters/character-data.ts` | `StudyCharacters.tsx`, `CharactersPage.tsx`, `public/characters/` |
-| Styling | `src/styles.css` | `src/learning.css`, `state/ThemeContext.tsx` |
+| Styling | `src/futuristic.css` | `src/styles.css`, `src/learning.css`, `state/ThemeContext.tsx` |
+| Procedural content lab | `features/generator/GeneratorPage.tsx` | `lib/generation/infinite-generator.ts`, `question-generator.ts` |
 | Tests/CI | `src/**/*.test.ts(x)` | `.github/workflows/ci.yml`, `package.json` |
 
 ---
@@ -1231,7 +1301,7 @@ Treat this file as part of the implementation, not as a release-note snapshot.
 
 - Add/remove/rename a route, feature module, provider, storage key, question type, or public domain function.
 - Change generation inputs, target scoring, type selection, validation, exam composition, or seed behavior.
-- Change mastery weights, delayed-recall semantics, review intervals, recommendations, XP, or mistake resolution.
+- Change acquisition/retention semantics, mastery evidence requirements, delayed-recall rules, policy weights/constraints, lesson branching, recommendations, XP, or mistake resolution.
 - Change persistence shape, retention limits, export/import behavior, service-worker caches, or native packaging.
 - Add official curriculum sources or change verification status.
 - Add browser/E2E/offline/native/provider tests or materially change the test count.
@@ -1239,7 +1309,7 @@ Treat this file as part of the implementation, not as a release-note snapshot.
 ### Keep these sections honest
 
 1. **Review baseline:** record the new commit and date after verifying it.
-2. **Inventory:** update subject/topic/objective/question counts from source, not estimates.
+2. **Inventory:** update subject/topic/skill/question counts from source, not estimates.
 3. **Capability matrix:** distinguish implemented, partial, absent, and unverified.
 4. **Verification:** list only commands actually run and identify what remains untested.
 5. **Known gaps:** remove resolved gaps and add newly discovered ones.
@@ -1268,8 +1338,8 @@ Then update this document with the new commit, behavior, test results, and remai
 ## Appendix A — Short dependency rules
 
 1. UI components may call contexts and pure domain helpers; domain engines must not import React.
-2. Generated questions must pass `validateQuestion`/`validateQuestionBank` before reaching a renderer.
-3. Learning marks must come from `evaluateResponse`, never a component-provided score.
+2. Generated questions must pass `validateQuestion` and `validateIndependentAnswer` before reaching a renderer.
+3. Learning marks must come from `evaluateResponse`, never a component-provided score or an LLM.
 4. Persistent generated questions must remain reviewable through attempt/mistake/exam snapshots.
 5. A provider failure must return a visible error or offline fallback, never fabricated success.
 6. Curriculum verification status must survive generation and export.
@@ -1281,11 +1351,12 @@ Then update this document with the new commit, behavior, test results, and remai
 
 | Term | Meaning here |
 | --- | --- |
-| Objective | A stable, key-point-derived learning outcome used by generation and mastery |
-| Evidence | A saved evaluated attempt and its marks, hints, difficulty, timing, source, and question identity |
-| Mastery | The engine’s 0–100 heuristic estimate, not an official grade |
-| Challenge level | Profile-derived 1–5 difficulty driver |
-| Delayed recall | Attempts from revision/mistake sources in the current implementation |
+| Skill | A stable authored performance with prerequisites, task blueprints, mastery requirements, and provenance |
+| Evidence | A versioned evaluated assessment event with marks, hints, difficulty, timing, source, question snapshot, and skill identity |
+| Mastery estimate | A probabilistic success estimate with uncertainty and separate evidence-level requirements; not an official grade |
+| Retention | A per-skill half-life estimate and next-review schedule; not a fixed interval ladder |
+| Policy decision | A versioned record of candidate scores, constraints, selected action, and reason |
+| Delayed recall | Evidence separated from the previous attempt by enough elapsed time; same-session retries do not qualify |
 | Seed | Input to deterministic on-device question generation |
 | Reference question | A fixed `QUESTION_BANK` item used for exports/tests/legacy resolution, not live generated practice |
 | Layer 1 / Layer 2 | Fast draft / optional reasoning-refinement provider calls |

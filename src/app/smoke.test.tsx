@@ -4,12 +4,12 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { HomePage } from "../features/home/HomePage";
 import { LearnPage } from "../features/learn/LearnPage";
 import { QuizPage } from "../features/quiz/QuizPage";
-import { RevisionPage } from "../features/revision/RevisionPage";
 import { MistakesPage } from "../features/mistakes/MistakesPage";
 import { ExamPage } from "../features/exam/ExamPage";
 import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { CharactersPage } from "../features/characters/CharactersPage";
+import { GeneratorPage } from "../features/generator/GeneratorPage";
 import { LearningDataProvider } from "../features/learning/LearningDataContext";
 import { StudyDataProvider } from "../state/StudyDataContext";
 import { ToastProvider } from "../state/ToastContext";
@@ -40,21 +40,25 @@ describe("page rendering smoke tests", () => {
     expect(html).toContain("Computer Science");
   });
 
-  it("renders a structured lesson and question runner", () => {
+  it("renders an interactive path, lesson mission and question runner", () => {
+    const path = renderRoute("/learn/subject/ged-maths", "/learn/subject/:subjectId", <LearnPage />);
+    expect(path).toContain("YOUR LEARNING PATH");
+    expect(path).toContain("START");
+    expect(path).toContain("path-node");
     const lesson = renderRoute("/learn/g-fractions", "/learn/:topicId", <LearnPage />);
-    expect(lesson).toContain("LEARNING OBJECTIVES");
-    expect(lesson).toContain("Application");
+    expect(lesson).toContain("AUTHORED PERFORMANCE");
+    expect(lesson).toContain("Discover");
+    expect(lesson).toContain("Let’s go");
     const quiz = renderRoute("/quiz/g-fractions", "/quiz/:topicId", <QuizPage />);
     expect(quiz).toContain("quiz-question");
   });
 
-  it("renders revision, mistakes, exam, analytics and settings", () => {
-    expect(renderRoute("/revision", "/revision", <RevisionPage />)).toContain("Revision that arrives");
+  it("renders mistakes, exam, analytics and settings", () => {
     expect(renderRoute("/mistakes", "/mistakes", <MistakesPage />)).toContain("Mistake notebook");
     expect(renderRoute("/exam", "/exam", <ExamPage />)).toContain("Practice under real constraints");
-    expect(renderRoute("/analytics", "/analytics", <AnalyticsPage />)).toContain("Progress you can actually explain");
+    expect(renderRoute("/analytics", "/analytics", <AnalyticsPage />)).toContain("Evidence, uncertainty and retention");
     const settings = renderRoute("/settings", "/settings", <SettingsPage />);
-    expect(settings).toContain("Monochrome by design");
+    expect(settings).toContain("Colour with a job to do");
     expect(settings).toContain("Daily goal");
     expect(settings).toContain("Choose your learning buddy");
     const characters = renderRoute("/characters", "/characters", <CharactersPage />);
@@ -63,5 +67,9 @@ describe("page rendering smoke tests", () => {
     expect(characters).toContain("Nori");
     expect(characters).toContain("Bit");
     expect(characters).toContain("EXPRESSION SYSTEM");
+    const generator = renderRoute("/generator", "/generator", <GeneratorPage />);
+    expect(generator).toContain("Infinite practice, verified by design");
+    expect(generator).toContain("GENERATION PARAMETERS");
+    expect(generator).toContain("independently verified");
   });
 });

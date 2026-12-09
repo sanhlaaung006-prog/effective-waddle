@@ -6,13 +6,15 @@ import { activeNavItem, NAV_ITEMS } from "./navigation";
 const HOLD_MS = 190;
 const ARC_START = 190;
 const ARC_END = 350;
+// Lift the destination arc clear of the persistent mobile tab bar. The orb
+// itself remains anchored under the user's finger while the arc opens above it.
+const ORBIT_LIFT = 48;
 
 interface PressState {
   pointerId: number;
   startX: number;
   startY: number;
   held: boolean;
-  moved: boolean;
   timer: number;
 }
 
@@ -30,7 +32,6 @@ export function OrbitalNav() {
   const active = activeNavItem(location.pathname);
   const [open, setOpen] = useState(false);
   const [sweep, setSweep] = useState<number | null>(null);
-  const [pull, setPull] = useState({ x: 0, y: 0 });
   const [radius, setRadius] = useState(170);
   const orbRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -50,7 +51,6 @@ export function OrbitalNav() {
   function closeMenu() {
     setOpen(false);
     updateSweep(null);
-    setPull({ x: 0, y: 0 });
   }
 
   function goTo(index: number) {
@@ -67,7 +67,14 @@ export function OrbitalNav() {
   }, [location.pathname]);
 
   useEffect(() => {
-    const updateRadius = () => setRadius(window.innerWidth <= 580 ? 128 : window.innerWidth <= 980 ? 150 : 170);
+    const updateRadius = () => {
+      const width = window.innerWidth;
+      // Keep neighbouring circular targets separated and inside the viewport.
+      // Compact handsets use smaller targets, so they can use a tighter arc.
+      const ideal = width <= 380 ? 130 : width <= 580 ? 158 : 182;
+      const horizontalRoom = Math.max(112, width / 2 - (width <= 380 ? 22 : 30));
+      setRadius(Math.min(ideal, horizontalRoom));
+    };
     updateRadius();
     window.addEventListener("resize", updateRadius);
     return () => {
@@ -92,7 +99,6 @@ export function OrbitalNav() {
       startX: event.clientX,
       startY: event.clientY,
       held: false,
-      moved: false,
       timer,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -105,13 +111,8 @@ export function OrbitalNav() {
     const dx = event.clientX - press.startX;
     const dy = event.clientY - press.startY;
     const travel = Math.hypot(dx, dy);
-    if (travel > 7) press.moved = true;
 
-    if (travel > 2 && (press.held || open)) {
-      const amount = Math.min(12, travel / 5);
-      setPull({ x: (dx / travel) * amount, y: (dy / travel) * amount });
-    }
-
+    // The orb stays anchored while pressed; only the destination arc responds.
     if (!press.held || travel < 22) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const fromCenterX = event.clientX - (rect.left + rect.width / 2);
@@ -123,16 +124,28 @@ export function OrbitalNav() {
 
     let angle = (Math.atan2(fromCenterY, fromCenterX) * 180) / Math.PI;
     if (angle < 0) angle += 360;
-    let nearest = 0;
+
+    // Targets are lifted above the tab bar, so derive their angular positions
+    // from the rendered geometry rather than assuming they circle the orb.
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const destinations = menuRef.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? [];
+    let nearest: number | null = null;
     let nearestDistance = Number.POSITIVE_INFINITY;
-    angles.forEach((candidate, index) => {
-      const distance = angularDistance(angle, candidate);
+    destinations.forEach((destination, index) => {
+      const target = destination.getBoundingClientRect();
+      let targetAngle = (Math.atan2(
+        target.top + target.height / 2 - centerY,
+        target.left + target.width / 2 - centerX
+      ) * 180) / Math.PI;
+      if (targetAngle < 0) targetAngle += 360;
+      const distance = angularDistance(angle, targetAngle);
       if (distance < nearestDistance) {
         nearest = index;
         nearestDistance = distance;
       }
     });
-    updateSweep(nearestDistance <= 32 ? nearest : null);
+    updateSweep(nearestDistance <= 30 ? nearest : null);
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -140,7 +153,6 @@ export function OrbitalNav() {
     if (!press || press.pointerId !== event.pointerId) return;
     window.clearTimeout(press.timer);
     pressRef.current = null;
-    setPull({ x: 0, y: 0 });
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -159,7 +171,6 @@ export function OrbitalNav() {
   function onPointerCancel() {
     if (pressRef.current) window.clearTimeout(pressRef.current.timer);
     pressRef.current = null;
-    setPull({ x: 0, y: 0 });
     closeMenu();
   }
 
@@ -181,25 +192,33 @@ export function OrbitalNav() {
   }
 
   return (
-    <div
-      className={`orb-nav ${open ? "open" : ""}`}
-      style={{ "--orbit-radius": `${radius}px` } as CSSProperties}
-    >
+    <>
       {open && <button className="orb-scrim" type="button" aria-label="Close navigation" onClick={closeMenu} />}
-
       <div
-        id="orb-navigation-menu"
-        ref={menuRef}
-        className="orb-menu"
-        role="menu"
-        aria-label="Study destinations"
-        aria-hidden={!open}
+        className={`orb-nav ${open ? "open" : ""}`}
+        style={{
+          "--orbit-radius": `${radius}px`,
+          "--orbit-lift": `${ORBIT_LIFT}px`,
+        } as CSSProperties}
       >
+        {open && (
+          <div className="orb-hint" role="status">
+            {sweep === null ? "Sweep to a destination" : NAV_ITEMS[sweep].label}
+          </div>
+        )}
+        <div
+          id="orb-navigation-menu"
+          ref={menuRef}
+          className="orb-menu"
+          role="menu"
+          aria-label="Study destinations"
+          aria-hidden={!open}
+        >
         {NAV_ITEMS.map((item, index) => {
           const radians = (angles[index] * Math.PI) / 180;
           const style = {
             "--x": `${Math.cos(radians) * radius}px`,
-            "--y": `${Math.sin(radians) * radius}px`,
+            "--y": `${Math.sin(radians) * radius - ORBIT_LIFT}px`,
             "--delay": `${index * 22}ms`,
           } as CSSProperties;
           const isActive = item.to === active.to;
@@ -233,17 +252,11 @@ export function OrbitalNav() {
         })}
       </div>
 
-      {open && (
-        <div className="orb-hint" role="status">
-          {sweep === null ? "Sweep to a destination" : NAV_ITEMS[sweep].label}
-        </div>
-      )}
-
       <button
         ref={orbRef}
         type="button"
         className="orb-button"
-        aria-label={`${active.label}. Hold and sweep, or tap to open navigation.`}
+        aria-label="More destinations. Hold and sweep, or tap to open navigation."
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls="orb-navigation-menu"
@@ -261,15 +274,12 @@ export function OrbitalNav() {
           }
         }}
       >
-        <span
-          className="orb-surface"
-          style={{ transform: `translate(${pull.x}px, ${pull.y}px)` }}
-        >
+        <span className="orb-surface">
           <Icon name={active.icon} size={24} />
         </span>
-        <span className="orb-ring" aria-hidden="true" />
       </button>
-      {!open && <span className="orb-caption">{active.label} · hold + sweep</span>}
-    </div>
+        {!open && <span className="orb-caption">More</span>}
+      </div>
+    </>
   );
 }

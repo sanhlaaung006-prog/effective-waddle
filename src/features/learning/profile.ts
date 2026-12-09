@@ -1,18 +1,12 @@
 import { SUBJECTS, type ExamBoard } from "../../data/curriculum";
-import { objectivesForTopic, type QuestionType } from "../../data/curriculum-registry";
-import {
-  calculateMastery,
-  dueObjectives,
-  unresolvedMistakes,
-  weakObjectives,
-  type LearningSnapshot,
-} from "./engine";
+import { aggregateSkillEstimate, emptySkillState, estimateMastery, probabilityOfSuccess, type SkillState } from "../../domain/learning/model";
+import { rankLearningCandidates } from "../../domain/learning/policy";
+import { SKILLS, skillsForTopic, type SkillDefinition } from "../../domain/learning/skills";
+import { dueSkillStates, unresolvedMistakes, weakSkillStates, type LearningSnapshot } from "./engine";
 import type { LearningPreferences } from "./learning-preferences";
 
-export type ChallengeLevel = 1 | 2 | 3 | 4 | 5;
-
 export interface LearnerProfile {
-  version: 1;
+  version: 2;
   generatedAt: number;
   qualification: ExamBoard;
   dailyGoalXp: number;
@@ -21,20 +15,24 @@ export interface LearnerProfile {
   independence: number;
   hintReliance: number;
   medianSeconds: number;
-  challengeLevel: ChallengeLevel;
-  challengeLabel: string;
   questionCount: number;
-  preferredTypes: QuestionType[];
+  preferredTypes: string[];
   topicMastery: Record<string, number>;
-  objectiveMastery: Record<string, number>;
-  dueObjectiveIds: string[];
-  weakObjectiveIds: string[];
-  mistakeObjectiveIds: string[];
-  recentObjectiveIds: string[];
+  skillMastery: Record<string, number>;
+  /** Canonical per-skill state used by the sequencing policy. */
+  skillStates: Record<string, SkillState>;
+  skillConfidence: Record<string, number>;
+  skillRecall: Record<string, number>;
+  dueSkillIds: string[];
+  weakSkillIds: string[];
+  mistakeSkillIds: string[];
+  recentSkillIds: string[];
   recentQuestionIds: string[];
   recentPrompts: string[];
   strengths: string[];
   focusAreas: string[];
+  evidenceCoverage: number;
+  secureSkillCount: number;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -52,20 +50,10 @@ function unique(values: string[]): string[] {
   return [...new Set(values)];
 }
 
-export function challengeLabel(level: ChallengeLevel): string {
-  return [
-    "",
-    "Foundation",
-    "Building",
-    "Secure",
-    "Advanced",
-    "Stretch",
-  ][level];
-}
-
 /**
- * A compact, explainable learner model used to compose new content.
- * It deliberately derives from saved evidence rather than a manual "level" picker.
+ * Builds a generation profile from the canonical evidence projection.
+ * Probabilities, uncertainty and memory are kept separate and are never
+ * replaced with a single opaque "level".
  */
 export function buildLearnerProfile(
   snapshot: LearningSnapshot,
@@ -84,58 +72,57 @@ export function buildLearnerProfile(
   const hintReliance = recent.length
     ? recent.reduce((sum, attempt) => sum + attempt.hintsUsed, 0) / recent.length
     : 0;
-  const timed = recent.filter((attempt) => attempt.durationMs > 0).map((attempt) => attempt.durationMs / 1000);
-  const medianSeconds = Math.round(median(timed));
-  const averageDifficulty = recent.length
-    ? recent.reduce((sum, attempt) => sum + attempt.difficulty, 0) / recent.length
-    : 2;
-
-  let challenge = 2;
-  if (recent.length >= 3) {
-    challenge = Math.round(averageDifficulty + (accuracy - 0.68) * 2.2 + (independence - 0.65) * 0.8);
-    if (accuracy >= 0.88 && independence >= 0.75) challenge += 1;
-    if (accuracy < 0.45) challenge -= 1;
-  }
-  const challengeLevel = clamp(challenge, 1, 5) as ChallengeLevel;
-
-  const objectiveMastery: Record<string, number> = {};
+  const medianSeconds = Math.round(median(
+    recent.filter((attempt) => attempt.durationMs > 0).map((attempt) => attempt.durationMs / 1000)
+  ));
+  const aggregate = aggregateSkillEstimate(
+    SKILLS.filter((skill) => skill.qualification === preferences.qualification).map((skill) => snapshot.skills[skill.id]),
+    now
+  );
   const topicMastery: Record<string, number> = {};
+  const skillMastery: Record<string, number> = {};
+  const skillConfidence: Record<string, number> = {};
+  const skillRecall: Record<string, number> = {};
   SUBJECTS.forEach((subject) => {
     subject.topics.forEach((topic) => {
-      const objectives = objectivesForTopic(topic.id);
-      objectives.forEach((objective) => {
-        objectiveMastery[objective.id] = snapshot.objectives[objective.id]
-          ? calculateMastery(snapshot.objectives[objective.id])
-          : 0;
+      const skills = skillsForTopic(topic.id);
+      topicMastery[topic.id] = Math.round(aggregateSkillEstimate(
+        skills.map((skill) => snapshot.skills[skill.id]),
+        now
+      ).probability * 100);
+      skills.forEach((skill) => {
+        const estimate = estimateMastery(snapshot.skills[skill.id], now);
+        skillMastery[skill.id] = Math.round(estimate.probability * 100);
+        skillConfidence[skill.id] = estimate.confidence;
+        skillRecall[skill.id] = estimate.recallProbability;
       });
-      topicMastery[topic.id] = objectives.length
-        ? Math.round(objectives.reduce((sum, objective) => sum + objectiveMastery[objective.id], 0) / objectives.length)
-        : 0;
     });
   });
 
-  const due = dueObjectives(snapshot, now);
-  const weak = weakObjectives(snapshot);
+  const due = dueSkillStates(snapshot, now);
+  const weak = weakSkillStates(snapshot, now);
   const mistakes = unresolvedMistakes(snapshot);
-  const focusAreas = unique([
-    ...mistakes.slice(0, 4).map((mistake) => mistake.topicId),
-    ...weak.slice(0, 4).map((mastery) => mastery.topicId),
-    ...due.slice(0, 4).map((mastery) => mastery.topicId),
-  ]).slice(0, 5);
+  const candidates = rankLearningCandidates({
+    states: snapshot.skills,
+    qualification: preferences.qualification,
+    now,
+    seed: "profile-focus",
+  });
+  const focusAreas = unique(candidates.slice(0, 6).map((candidate) => candidate.topicId)).slice(0, 5);
   const strengths = Object.entries(topicMastery)
-    .filter(([, score]) => score >= 70)
+    .filter(([topicId, score]) => {
+      const skills = skillsForTopic(topicId);
+      return score >= 75 && skills.some((skill) => {
+        const estimate = estimateMastery(snapshot.skills[skill.id], now);
+        return estimate.level === "secure" || estimate.level === "robust";
+      });
+    })
     .sort((a, b) => b[1] - a[1])
     .slice(0, 4)
     .map(([topicId]) => topicId);
 
-  const preferredTypes: QuestionType[] = challengeLevel <= 2
-    ? ["multiple-choice", "numeric", "true-false", "short-text", "multiple-select", "matching", "ordering"]
-    : challengeLevel === 3
-      ? ["numeric", "multiple-choice", "multiple-select", "short-text", "true-false", "matching", "ordering"]
-      : ["multiple-select", "numeric", "matching", "ordering", "short-text", "multiple-choice", "true-false"];
-
   return {
-    version: 1,
+    version: 2,
     generatedAt: now,
     qualification: preferences.qualification,
     dailyGoalXp: preferences.dailyGoalXp,
@@ -144,16 +131,17 @@ export function buildLearnerProfile(
     independence,
     hintReliance,
     medianSeconds,
-    challengeLevel,
-    challengeLabel: challengeLabel(challengeLevel),
     questionCount: clamp(Math.round(preferences.dailyGoalXp / 6), 4, 8),
-    preferredTypes,
+    preferredTypes: ["multiple-choice", "numeric", "short-text", "true-false", "multiple-select", "matching"],
     topicMastery,
-    objectiveMastery,
-    dueObjectiveIds: due.map((mastery) => mastery.objectiveId),
-    weakObjectiveIds: weak.map((mastery) => mastery.objectiveId),
-    mistakeObjectiveIds: unique(mistakes.map((mistake) => mistake.objectiveId)),
-    recentObjectiveIds: unique(recent.slice(-12).map((attempt) => attempt.objectiveId)),
+    skillMastery,
+    skillStates: { ...snapshot.skills },
+    skillConfidence,
+    skillRecall,
+    dueSkillIds: due.map((state) => state.skillId),
+    weakSkillIds: weak.map((state) => state.skillId),
+    mistakeSkillIds: unique(mistakes.map((mistake) => mistake.skillId)),
+    recentSkillIds: unique(recent.slice(-12).map((attempt) => attempt.skillId)),
     recentQuestionIds: unique(recent.slice(-20).map((attempt) => attempt.questionId)),
     recentPrompts: unique(
       recent
@@ -163,14 +151,35 @@ export function buildLearnerProfile(
     ),
     strengths,
     focusAreas,
+    evidenceCoverage: aggregate.coverage,
+    secureSkillCount: aggregate.secureCount,
   };
 }
 
 export function profileSummary(profile: LearnerProfile): string {
   if (!profile.attempts) {
-    return `Starting at ${profile.challengeLabel.toLowerCase()} level with a balanced mix of question types.`;
+    return "No learner evidence yet · starts with prerequisite-aware foundational skills.";
   }
-  const accuracy = Math.round(profile.accuracy * 100);
-  const independence = Math.round(profile.independence * 100);
-  return `${profile.challengeLabel} level · ${accuracy}% recent accuracy · ${independence}% answered without hints.`;
+  const covered = Math.round(profile.evidenceCoverage * SKILLS.filter((skill) => skill.qualification === profile.qualification).length);
+  const total = SKILLS.filter((skill) => skill.qualification === profile.qualification).length;
+  return `Evidence model · ${covered}/${total} skills sampled · ${profile.secureSkillCount} secure · ${Math.round(profile.accuracy * 100)}% recent score · ${Math.round(profile.independence * 100)}% independent.`;
+}
+
+/** Useful for diagnostics and policy tests. */
+export function skillProbability(profile: LearnerProfile, skill: SkillDefinition, now = Date.now()): number {
+  const state = emptySkillState(skill.id);
+  state.theta = logit((profile.skillMastery[skill.id] ?? 1) / 100);
+  state.evidenceCount = 1;
+  state.lastEvidenceAt = now;
+  return probabilityOfSuccess(state, 3, now);
+}
+
+function logit(probability: number): number {
+  const bounded = clamp(probability, 0.001, 0.999);
+  return Math.log(bounded / (1 - bounded));
+}
+
+/** Alias for callers that need the stable skill identifier list. */
+export function profileSkillIds(profile: LearnerProfile): string[] {
+  return Object.keys(profile.skillMastery);
 }

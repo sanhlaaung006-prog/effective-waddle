@@ -8,6 +8,7 @@ import type {
   ShortTextQuestion,
   TrueFalseQuestion,
 } from "../../data/curriculum-registry";
+import type { SkillDefinition } from "../../domain/learning/skills";
 import type { LearnerProfile } from "../../features/learning/profile";
 
 export type Difficulty = 1 | 2 | 3 | 4 | 5;
@@ -15,7 +16,12 @@ export type Difficulty = 1 | 2 | 3 | 4 | 5;
 export interface GenerationContext {
   subject: Subject;
   topic: Topic;
+  /** Authored performance contract used by the learning engine. */
+  skill: SkillDefinition;
+  /** Compatibility view used by specialist generators during migration. */
   objective: LearningObjective;
+  blueprintId: string;
+  policyVersion: string;
   difficulty: Difficulty;
   type: QuestionType;
   seed: string;
@@ -94,7 +100,9 @@ function baseQuestion(context: GenerationContext, templateId: string, type: Ques
     qualification: context.subject.board,
     subjectId: context.subject.id,
     topicId: context.topic.id,
-    objectiveId: context.objective.id,
+    skillId: context.skill.id,
+    blueprintId: context.blueprintId,
+    policyVersion: context.policyVersion,
     difficulty: context.difficulty,
     estimatedSeconds: 35 + context.difficulty * 15 + (type === "matching" || type === "ordering" ? 30 : 0),
     sourceReferences: [],
@@ -119,18 +127,23 @@ export function buildOptions(
     }
   });
 
-  const numericCorrect = Number(correctLabel.replace(/[^0-9+\-.]/g, ""));
-  if (Number.isFinite(numericCorrect) && /^-?\d+(\.\d+)?$/.test(correctLabel)) {
+  // Preserve a unit/suffix (for example "0 m/s²") while synthesising
+  // additional distractors. Testing only plain numbers left some valid
+  // numeric questions with fewer than three distinct alternatives.
+  const numericParts = /^([+-]?\d+(?:\.\d+)?)(.*)$/.exec(correctLabel);
+  const numericCorrect = numericParts ? Number(numericParts[1]) : Number.NaN;
+  if (Number.isFinite(numericCorrect) && numericParts) {
+    const suffix = numericParts[2];
     let step = Math.max(1, Math.round(Math.abs(numericCorrect) * 0.1));
     let offset = 1;
     while (labels.length < 3) {
-      const label = format(round(numericCorrect + step * offset, 4));
+      const label = `${format(round(numericCorrect + step * offset, 4))}${suffix && !format(round(numericCorrect + step * offset, 4)).endsWith(suffix) ? suffix : ""}`;
       if (!seen.has(label)) {
         seen.add(label);
         labels.push(label);
       }
       offset += 1;
-      if (offset > 12) {
+      if (offset > 24) {
         step += 1;
         offset = 1;
       }
@@ -163,6 +176,7 @@ export function multipleChoice(
     explanation,
     hints,
     marks,
+    answerVerification: { kind: "option-text", correctText: (format ?? String)(correct) },
   };
 }
 
@@ -186,6 +200,12 @@ export function numericQuestion(
     explanation,
     hints,
     marks: options.marks ?? 1,
+    answerVerification: {
+      kind: "numeric",
+      value: correctAnswer,
+      tolerance: options.tolerance ?? 0.001,
+      ...(options.unit ? { unit: options.unit } : {}),
+    },
   };
 }
 
@@ -206,6 +226,7 @@ export function trueFalseQuestion(
     explanation,
     hints,
     marks,
+    answerVerification: { kind: "boolean", correctAnswer },
   };
 }
 
@@ -226,6 +247,7 @@ export function shortTextQuestion(
     explanation,
     hints,
     marks,
+    answerVerification: { kind: "short-text", acceptedAnswers: [...acceptedAnswers] },
   };
 }
 
@@ -240,6 +262,7 @@ export function numericByRequestedType(
   options: { tolerance?: number; unit?: string; acceptedUnits?: string[]; marks?: number; digits?: number } = {}
 ): AssessmentQuestion {
   const digits = options.digits ?? 2;
+  const decorate = (value: string | number) => `${value}${options.unit ? ` ${options.unit}` : ""}`;
   if (context.type === "multiple-choice") {
     return multipleChoice(
       context,
@@ -249,7 +272,43 @@ export function numericByRequestedType(
       candidates.map((candidate) => formatNumber(candidate, digits)),
       explanation,
       hints,
-      (value) => `${value}${options.unit ? ` ${options.unit}` : ""}`,
+      decorate,
+      options.marks ?? 1
+    );
+  }
+  if (context.type === "short-text") {
+    const acceptedAnswers = [
+      decorate(formatNumber(answer, digits)),
+      formatNumber(answer, digits),
+      ...(options.acceptedUnits ?? []).map((unit) => `${formatNumber(answer, digits)} ${unit}`),
+    ];
+    return shortTextQuestion(
+      context,
+      `${templateId}-text`,
+      `${prompt}${options.unit || options.acceptedUnits?.length ? " Include units where appropriate." : ""}`,
+      [...new Set(acceptedAnswers)],
+      explanation,
+      hints,
+      options.marks ?? 1
+    );
+  }
+  if (context.type === "true-false") {
+    const answerLabel = decorate(formatNumber(answer, digits));
+    const alternatives = [...new Set(candidates.map((candidate) => decorate(formatNumber(candidate, digits))))]
+      .filter((candidate) => candidate !== answerLabel);
+    const statementIsTrue = context.rng() < 0.5;
+    const proposed = statementIsTrue
+      ? answerLabel
+      : alternatives[Math.floor(context.rng() * Math.max(1, alternatives.length))]
+        ?? decorate(formatNumber(answer + Math.max(1, Math.abs(answer) * 0.1), digits));
+    const truthLabel = statementIsTrue ? "is" : "is not";
+    return trueFalseQuestion(
+      context,
+      `${templateId}-tf-${statementIsTrue ? "true" : "false"}`,
+      `${prompt} True or false: the answer is ${proposed}.`,
+      statementIsTrue,
+      `${explanation} The stated answer ${truthLabel} correct; the correct answer is ${answerLabel}.`,
+      hints,
       options.marks ?? 1
     );
   }

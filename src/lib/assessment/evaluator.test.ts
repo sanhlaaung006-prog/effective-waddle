@@ -7,7 +7,7 @@ const base = {
   qualification: "GED" as const,
   subjectId: "ged-maths",
   topicId: "g-fractions",
-  objectiveId: "g-fractions-lo-1",
+  skillId: "g-fractions.fraction-operations",
   difficulty: 2 as const,
   explanation: "Use the worked relationship.",
   hints: ["Start with the definition."],

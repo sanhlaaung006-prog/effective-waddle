@@ -38,7 +38,7 @@ function QuizPicker() {
       <PageHeader
         eyebrow="ADAPTIVE PRACTICE"
         title="Fresh questions, built around you"
-        description="Every set is generated from your qualification, mastery, mistakes and current challenge level. Marking stays deterministic."
+        description="Every set is selected by a prerequisite-aware policy using your evidence, uncertainty, mistakes and retention risk. Marking stays deterministic."
         action={<ExamBoardSwitch value={board} onChange={setBoard} />}
       />
       <SubjectGrid board={board} onSelect={(subject) => navigate(`/quiz/subject/${subject.id}`)} />
@@ -179,6 +179,7 @@ function QuizRunner({ topicId }: { topicId: string }) {
       source: revisionMode ? "revision" : "quiz",
       hintsUsed,
       durationMs: Date.now() - questionStartedAt.current,
+      policyVersion: question.policyVersion,
     });
   }
 
@@ -216,7 +217,9 @@ function QuizRunner({ topicId }: { topicId: string }) {
           <ul>
             {session.reasons.map((reason) => <li key={reason}>{reason}</li>)}
           </ul>
-          <p>Difficulty range: {session.difficultyRange[0]}–{session.difficultyRange[1]} · Fresh values, same curriculum objectives.</p>
+          <p>
+            Difficulty range: {session.difficultyRange[0]}–{session.difficultyRange[1]} · About {Math.max(1, Math.ceil(session.estimatedSeconds / 60))} min · Fresh values, authored skill targets and versioned policy decisions.
+          </p>
         </details>
       </div>
 
@@ -224,7 +227,7 @@ function QuizRunner({ topicId }: { topicId: string }) {
         <div className="card quiz-card">
           <div className="quiz-meta">
             <span>Question {index + 1} of {total}</span>
-            <span>{revisionMode ? "Revision · new retrieval set" : `${formatMarks(score)} mark${score === 1 ? "" : "s"} so far`}</span>
+            <span>{revisionMode ? "Smart review · new retrieval set" : `${formatMarks(score)} mark${score === 1 ? "" : "s"} so far`}</span>
           </div>
           <div className="progress-track">
             <div
@@ -277,7 +280,7 @@ function QuizRunner({ topicId }: { topicId: string }) {
             <strong>{maxScore ? Math.round((score / maxScore) * 100) : 0}%</strong>
             <span>your score</span>
           </div>
-          <p className="eyebrow">{revisionMode ? "REVISION SAVED" : "ADAPTIVE SET COMPLETE"}</p>
+          <p className="eyebrow">{revisionMode ? "SMART REVIEW SAVED" : "ADAPTIVE SET COMPLETE"}</p>
           <h1>{formatMarks(score)} out of {formatMarks(maxScore)} marks</h1>
           <p className="page-description">
             {revisionMode ? "Your next review has been rescheduled from this retrieval." : `Best for this topic: ${quizBest[quizEntry.topic.id] ?? 0}%`}
@@ -294,8 +297,8 @@ function QuizRunner({ topicId }: { topicId: string }) {
               <Icon name="tutor" size={16} /> Review with tutor
             </button>
             {revisionMode && (
-              <button className="btn btn-ghost" type="button" onClick={() => navigate("/revision")}>
-                Back to revision center
+              <button className="btn btn-ghost" type="button" onClick={() => navigate("/learn")}>
+                Back to learning path
               </button>
             )}
           </div>

@@ -25,34 +25,50 @@ or separate backend to run.
 - **Hold-and-sweep navigation:** hold the floating orb, sweep toward a destination and release.
   A normal tap opens the same menu; keyboard navigation and visible destinations remain available.
 - **Fast command search:** press `Ctrl/Cmd + K` to find any lesson or jump to a study screen.
-- **Monochrome visual system:** absolute dark remains the default. An optional light theme uses the
-  same neutral identity. Fine grids, JetBrains Mono metadata and high-contrast type avoid generic
-  colored gradients.
+- **Prism workspace:** a labelled desktop sidebar, compact contextual header and conventional
+  mobile tab bar make the learning structure visible. Flat surfaces, crisp borders and a playful
+  pink, purple, blue, cyan and yellow palette replace the former green command-centre treatment.
+  The orbital hold-and-sweep control remains as the mobile “More” menu on touch, pointer and keyboard.
 - **Full-screen AI workspace:** open AI chat from the top bar or navigation. The chat takes over
   the viewport, keeps a persistent local conversation archive, shows a live thinking state and
-  reveals answers at 16 tokens per second. Stop or start a new conversation at any time.
-- **Considered feedback:** skeleton loading, toast confirmations, drag-and-drop imports, 3D
-  flashcards and polished transitions make the app feel responsive without adding noise.
+  renders answers progressively. Stop or start a new conversation at any time.
+- **Interactive learning paths:** subjects open into an animated node map, and lessons use a
+  focused Duolingo-style flow: short missions, tap-to-reveal worked examples, misconception
+  reveals, instant answer feedback and celebratory completion rather than long text lectures.
+- **Motion with meaning:** route exits/entries, directional lesson-step transitions, animated
+  progress, tactile answer states and staggered path nodes keep learners oriented. Reduced-motion
+  preferences disable nonessential animation.
+- **Considered feedback:** skeleton loading, toast confirmations, drag-and-drop imports, tactile
+  answer states and polished transitions make the app feel responsive without adding noise.
 - **Beginner-friendly catalogues:** choose a board, then a subject, then a short topic card. Dense
   descriptions, technical labels and long dropdowns are kept out of the main study flow.
-- **Structured lessons:** objectives, explanation, worked demonstration, guided practice,
-  independent practice, assessment and summary are separate data-driven stages.
-- **Profile-generated practice:** lesson, quiz, revision and examination questions are generated
-  on-device from qualification, objective mastery, unresolved mistakes, challenge level and revision
-  history. Seeded generators produce fresh values, contexts and distractors, and every question passes
-  the structured schema before use. Repeating a seed reproduces the same paper for review.
+- **Evidence-branching lessons:** diagnosis, prerequisite support, instructional models, guided
+  practice, independent evidence, transfer and mastery checks are assembled from the learner's
+  evidence. Lesson completion records progress; it does not manufacture mastery.
+- **Profile-generated practice:** a versioned skill graph drives lesson, quiz, revision and
+  examination questions from prerequisites, uncertainty, expected learning gain, retention risk,
+  unresolved mistakes and workload constraints. Seeded generators produce fresh values, contexts
+  and distractors. Every question passes structural and independent answer-contract validation
+  before use. Repeating a seed reproduces the same paper for review.
+- **Open-ended procedural content lab:** scenario synthesis, format morphing, transfer extensions,
+  same-skill numerical fusion and recursive expression trees create effectively unbounded practice
+  from authored skills. Operators are seeded, inspectable and independently validated; unsafe
+  optional transformations fail closed to the verified base item. The Content Lab exposes themes,
+  formats, operator pipelines and verified JSON export without using an LLM.
 - **Deterministic assessment:** multiple-choice, multiple-select, true/false, numeric, short-text,
   matching and ordering questions share validated schemas and safe marking. Mathematical input uses
   a recursive-descent parser, never JavaScript `eval` or an LLM. Generated questions use exactly the
   same deterministic marking path as every other question.
-- **Adaptive learning:** mastery evidence combines correctness, difficulty, hints, independence,
-  recency, question diversity, repeated attempts and delayed recall.
-- **Spaced revision and mistakes:** objective-level schedules bring work back when retention needs
-  it; incorrect answers enter a notebook until a correct retry resolves them.
+- **Probabilistic learner model:** Bayesian acquisition tracks difficulty, hints, independence,
+  repeats and uncertainty. Separate evidence requirements prevent a high percentage or repeated
+  copies from being presented as secure mastery.
+- **Per-skill spaced revision and mistakes:** individual half-life schedules use actual elapsed
+  recall, not a fixed interval ladder; incorrect answers enter a notebook until a correct retry
+  resolves them.
 - **Examination simulator:** timed original practice with flagging, question navigation, deterministic
-  marking and objective-level review. It is not presented as an official examination paper.
-- **Real analytics and milestones:** activity, XP, streaks, achievements and mastery are derived
-  only from saved lessons, answers, revision and exams.
+  marking and skill-level review. It is not presented as an official examination paper.
+- **Real analytics and milestones:** activity, XP, streaks, achievements, success probability,
+  confidence, retention and instructional progress are derived only from saved evidence.
 - **Original study companions:** Milo, Nori and Bit are editable vector characters with six
   learning-state expressions. The chosen companion appears in lessons, feedback and milestones;
   the character studio provides standalone SVGs, a vector sheet and cast metadata for design work.
@@ -105,16 +121,17 @@ src/
     layout/               Top bar, orbital navigation and route metadata
     study/                Subject/topic catalogues and accessible picker dialog
     ui/                   Reusable SVG icons and page headers
+  domain/
+    learning/             Skill graph, Bayesian/half-life model, policy, adaptive lessons
   features/
     home/                 Adaptive study dashboard and explainable recommendations
-    learn/                Data-driven multi-stage lessons
-    quiz/                 Deterministic practice and revision mode
-    revision/             Objective-level spaced-repetition queue
+    learn/                Evidence-branching adaptive lessons
+    quiz/                 Deterministic generated practice and smart review mode
+    generator/            Procedural content lab and verified JSON export
     mistakes/             Error notebook and retry workflow
     exam/                 Timed examination simulator and review
     analytics/            Mastery, activity and achievement views
     characters/           Original SVG companions, expressions and character studio
-    flashcards/           Deck generation, shuffling and revision
     tutor/                Provider adapters, two-layer service and persistent chat history
     library/              Document ingestion and passage retrieval
     learning/             Student model, recommendations, achievements and context
@@ -125,7 +142,7 @@ src/
     assessment/           Safe math parser and deterministic evaluator
     storage/              IndexedDB persistence with a graceful fallback
     rag.ts                Document indexing and retrieval
-  data/                   Curriculum packages, objectives and question bank
+  data/                   Curriculum packages, skill projections and question bank
 public/
   characters/            Editable character SVGs and the importable vector sheet
 ```
@@ -134,12 +151,13 @@ Key design choices:
 
 - **URL-based routes** with lazy-loaded feature bundles and beginner-friendly selection steps.
 - **Provider interfaces** so new AI services can be added without rewriting tutor UI.
-- **Versioned curriculum hierarchy:** qualification → board → subject → unit → topic → objective →
-  lesson → questions. Packages carry schema versions and explicit verification status rather than
-  inventing syllabus years, papers or official endorsements.
-- **IndexedDB learning record:** attempts, objective mastery, mistakes, revision schedules, lesson
-  completion, XP, streaks and exam results use one versioned snapshot. LocalStorage is reserved
-  for lightweight preferences and legacy study data.
+- **Versioned curriculum hierarchy:** qualification → board → subject → unit → topic → skill →
+  task blueprint → question. Packages carry schema versions and explicit verification status rather
+  than inventing syllabus years, papers or official endorsements.
+- **IndexedDB learning record:** canonical assessment/lesson/exam events rebuild skill acquisition,
+  retention, attempts, mistakes, policy decisions, lesson completion, XP, streaks and exam results.
+  Snapshot and event schemas have explicit migrations. LocalStorage is reserved for lightweight
+  preferences and legacy study data.
 - **Central study-data context** with versioned storage keys and one document-ingestion pipeline.
 - **Settings normalization** so retired or malformed persisted values cannot break the app.
 - **Persistent tutor conversations** with on-device history, generated titles and deletion controls.
@@ -148,17 +166,18 @@ Key design choices:
   character assets; lesson completion and assessments work without a network.
 - **Unit and rendering tests** for curriculum integrity, question validation, safe mathematical
   marking, mastery evidence, revision, mistakes, RAG, settings, providers, chat and page rendering.
-- **Design tokens** for monochrome dark and light interfaces, codified typography and reduced-motion support.
+- **Design tokens** for flat colourful dark and light interfaces, grouped navigation, self-hosted typography, no decorative gradients, and reduced-motion support.
 - **No emoji-based UI icons.**
 
 ## Visual system
 
-TutorTwin is absolute dark by default: true-black backgrounds, graphite surfaces, white type and
-neutral interface accents. A light mode is available from the top bar or Settings. The surrounding
-interface stays monochrome; the original study companions provide the only deliberate character
-colour. Hairline edges, subtle grids, monospaced labels and small technical markers provide the
-cybernetic character without compromising readability. Higher-contrast system preferences receive
-stronger borders automatically.
+TutorTwin uses the Prism visual system: flat violet-charcoal or soft-white surfaces, crisp
+borders, compact typography and a colourful pink-led palette. Blue, purple, cyan, yellow and orange
+distinguish subjects, tools and progress without relying on decorative gradients. A labelled
+desktop sidebar organises Study, Practice and Workspace destinations; on mobile, a persistent tab
+bar and orbital More control do the same job. Inter Variable and JetBrains Mono Variable are
+self-hosted, so the interface also renders correctly offline. Route, card, lesson and character
+motion respect reduced-motion preferences.
 
 ## Study companions and editable artwork
 
@@ -192,9 +211,10 @@ banks validate before publication.
 
 ## Roadmap
 
-1. **Adaptive web MVP (current):** versioned curriculum, structured lessons, deterministic
-   assessment, local mastery/revision/mistake evidence, exam simulation, analytics, original study
-   companions, installable offline support and a keyless online tutor.
+1. **Adaptive web MVP (current):** versioned skill graph, evidence-branching lessons, Bayesian and
+   half-life learner model, deterministic assessment, policy decisions, local event replay, exam
+   simulation, analytics, original study companions, installable offline support and a keyless
+   online tutor.
 2. **Online platform:** authentication, database, cloud sync, embeddings, observability and a
    server-side private-provider proxy only when those features are needed.
 3. **Mobile packaging (later):** wrap the validated product with Capacitor. Configuration is already

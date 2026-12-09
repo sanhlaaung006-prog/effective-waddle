@@ -19,7 +19,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
     const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (themeColor) themeColor.content = theme === "dark" ? "#000000" : "#f4f4f1";
+    if (themeColor) themeColor.content = theme === "dark" ? "#12101b" : "#f7f5fb";
   }, [theme]);
 
   const value = useMemo<ThemeContextValue>(() => ({

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { AssessmentQuestion, QuestionResponse } from "../../data/curriculum-registry";
 import type { EvaluationResult } from "../../lib/assessment/evaluator";
 import { correctAnswerLabel } from "../../lib/assessment/evaluator";
@@ -21,6 +22,8 @@ export function QuestionRenderer({
   disabled = false,
   evaluation = null,
 }: QuestionRendererProps) {
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+
   function optionState(index: number, selected: boolean): string {
     if (!evaluation) return selected ? "selected" : "";
     if (question.type === "multiple-choice" && index === question.correctIndex) return "correct";
@@ -47,6 +50,7 @@ export function QuestionRenderer({
               <span className="opt-letter">{"ABCD"[index]}</span>
               <span>{option}</span>
               {evaluation && index === question.correctIndex && <Icon name="check" size={16} />}
+              {evaluation && selected && index !== question.correctIndex && <Icon name="x" size={16} />}
             </button>
           );
         })}
@@ -77,6 +81,8 @@ export function QuestionRenderer({
             >
               <span className="opt-letter">{isSelected ? "✓" : "+"}</span>
               <span>{option}</span>
+              {evaluation && question.correctIndices.includes(index) && <Icon name="check" size={16} />}
+              {evaluation && isSelected && !question.correctIndices.includes(index) && <Icon name="x" size={16} />}
             </button>
           );
         })}
@@ -98,7 +104,9 @@ export function QuestionRenderer({
             onClick={() => onChange({ type: "true-false", value: choice })}
             disabled={disabled}
           >
-            {choice ? "True" : "False"}
+            <span>{choice ? "True" : "False"}</span>
+            {evaluation && question.correctAnswer === choice && <Icon name="check" size={16} />}
+            {evaluation && selected === choice && question.correctAnswer !== choice && <Icon name="x" size={16} />}
           </button>
         ))}
       </div>
@@ -169,18 +177,39 @@ export function QuestionRenderer({
   }
 
   const order = value?.type === "ordering" ? value.order : question.items.map((_, index) => index);
-  function move(index: number, direction: -1 | 1) {
+  function reorder(from: number, to: number) {
+    if (from === to || from < 0 || to < 0 || from >= order.length || to >= order.length) return;
     const next = [...order];
-    const target = index + direction;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
     onChange({ type: "ordering", order: next });
+  }
+  function move(index: number, direction: -1 | 1) {
+    reorder(index, index + direction);
   }
 
   return (
-    <ol className="ordering-list">
+    <ol className="ordering-list" aria-label="Reorder the steps">
       {order.map((itemIndex, index) => (
-        <li key={`${question.id}-order-${itemIndex}`}>
+        <li
+          key={`${question.id}-order-${itemIndex}`}
+          className={dragIndex === index ? "dragging" : ""}
+          draggable={!disabled}
+          onDragStart={(event) => {
+            setDragIndex(index);
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", String(index));
+          }}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            const from = dragIndex ?? Number(event.dataTransfer.getData("text/plain"));
+            reorder(from, index);
+            setDragIndex(null);
+          }}
+          onDragEnd={() => setDragIndex(null)}
+        >
+          <span className="drag-handle" aria-hidden="true">⠿</span>
           <span className="opt-letter">{index + 1}</span>
           <span>{question.items[itemIndex]}</span>
           <span className="ordering-controls">

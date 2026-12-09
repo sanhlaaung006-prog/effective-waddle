@@ -35,8 +35,8 @@ function booleanAnswer(context: GenerationContext, templateId: string, prompt: s
 }
 
 function dataQuestion(context: GenerationContext): AssessmentQuestion {
-  const objective = context.objective.order;
-  if (objective <= 1) {
+  const is = (...ids: string[]) => ids.includes(context.skill.id);
+  if (is("cs-data.binary-place-value", "cs-data.binary-conversion")) {
     const bits = randomInt(context.rng, 4, Math.min(8, 4 + context.difficulty));
     const binary = binaryDigits(context.rng, bits);
     const answer = parseInt(binary, 2);
@@ -60,7 +60,7 @@ function dataQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 0 }
     );
   }
-  if (objective === 2) {
+  if (is("cs-data.hexadecimal")) {
     const denary = randomInt(context.rng, 10, context.difficulty >= 4 ? 255 : 63);
     const hex = denary.toString(16).toUpperCase();
     const prompt = `Convert denary ${denary} to hexadecimal.`;
@@ -89,7 +89,7 @@ function dataQuestion(context: GenerationContext): AssessmentQuestion {
     }
     return generateConceptQuestion(context);
   }
-  if (objective === 3) {
+  if (is("cs-data.character-encoding")) {
     const bits = pick(context.rng, [3, 4, 5, 6, 7, 8]);
     const answer = 2 ** bits;
     return numericByRequestedType(
@@ -103,6 +103,7 @@ function dataQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 0 }
     );
   }
+  if (!is("cs-data.media-storage")) throw new Error(`No data generator registered for ${context.skill.id}`);
   const bitmap = context.rng() < 0.5;
   if (bitmap) {
     const width = pick(context.rng, [8, 16, 32, 64, 100, 200]);
@@ -138,8 +139,44 @@ function dataQuestion(context: GenerationContext): AssessmentQuestion {
 }
 
 function algorithmsQuestion(context: GenerationContext): AssessmentQuestion {
-  const objective = context.objective.order;
-  if (objective === 3) {
+  const is = (...ids: string[]) => ids.includes(context.skill.id);
+  if (is("cs-algorithms.algorithmic-thinking")) {
+    return multipleChoice(
+      context,
+      "precise-algorithm",
+      "Which instruction is precise enough to be part of an algorithm?",
+      "Add 5 to the score, then store the result as score",
+      ["Make the score better", "Do the usual thing with the score", "Repeat until it looks right", "Add some points somehow"],
+      "An algorithm needs finite, unambiguous steps with a defined effect.",
+      ["Choose the instruction whose action and result are both exact."]
+    );
+  }
+  if (is("cs-algorithms.decomposition")) {
+    return multipleChoice(
+      context,
+      "decomposition",
+      "A game needs input, movement, collision checks and scoring. Which decomposition is most useful?",
+      "Design and test separate input, movement, collision and scoring modules",
+      ["Write every feature in one repeated block", "Split the code into equal-sized lines", "Remove testing until every module is combined", "Use one variable for all four tasks"],
+      "Decomposition separates meaningful responsibilities that can be designed and tested independently.",
+      ["Look for sub-problems with distinct responsibilities."]
+    );
+  }
+  if (is("cs-algorithms.selection-iteration")) {
+    const needsLoop = context.rng() < 0.5;
+    return multipleChoice(
+      context,
+      needsLoop ? "iteration-choice" : "selection-choice",
+      needsLoop
+        ? "Which construct repeats a block while a condition remains true?"
+        : "Which construct chooses between two paths when a condition is true or false?",
+      needsLoop ? "Iteration (a loop)" : "Selection (IF / ELSE)",
+      needsLoop ? ["Selection", "A constant", "A file header", "A data type"] : ["Iteration", "A procedure name", "An array index", "A comment"],
+      needsLoop ? "Iteration repeats instructions." : "Selection chooses a path from a condition.",
+      [needsLoop ? "The key word is repeats." : "The key word is chooses."]
+    );
+  }
+  if (is("cs-algorithms.trace-tables")) {
     const start = randomInt(context.rng, 1, 8);
     const repeats = randomInt(context.rng, 2, 4 + context.difficulty);
     const step = randomInt(context.rng, 2, 7);
@@ -155,21 +192,17 @@ function algorithmsQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 0 }
     );
   }
-  if (objective === 4) {
-    const askLoop = context.rng() < 0.5;
-    if (askLoop) {
-      const start = randomInt(context.rng, 0, 2);
-      const end = start + randomInt(context.rng, 3, 7 + context.difficulty);
-      const answer = end - start + 1;
-      return numericByRequestedType(
+  if (is("cs-algorithms.search-algorithms")) {
+    const compare = context.rng() < 0.5;
+    if (compare) {
+      return multipleChoice(
         context,
-        `loop-count-${start}-${end}`,
-        `How many times does this loop run? FOR count ← ${start} TO ${end}: OUTPUT count NEXT count`,
-        answer,
-        [end - start, end - start + 2, end, answer + 1, Math.max(1, answer - 1), end + start],
-        `The count takes every value from ${start} through ${end}, inclusive, so the loop runs ${answer} times.`,
-        ["Include both the starting and ending values."],
-        { digits: 0 }
+        "search-comparison",
+        "Which statement correctly compares linear and binary search?",
+        "Linear search can inspect every item; binary search needs sorted data and discards half each step",
+        ["Both require sorted data and always take one step", "Linear search always discards half of the data", "Binary search checks every item from the start", "Linear search is always faster for a very large sorted list"],
+        "Linear search works sequentially on any list; binary search exploits sorted order to halve the remaining search space.",
+        ["Match each algorithm to its data requirement and search pattern."]
       );
     }
     return multipleChoice(
@@ -188,12 +221,12 @@ function algorithmsQuestion(context: GenerationContext): AssessmentQuestion {
       ["Binary search repeatedly discards half of the remaining sorted section."]
     );
   }
-  return generateConceptQuestion(context);
+  throw new Error(`No algorithms generator registered for ${context.skill.id}`);
 }
 
 function programmingQuestion(context: GenerationContext): AssessmentQuestion {
-  const objective = context.objective.order;
-  if (objective === 1) {
+  const is = (...ids: string[]) => ids.includes(context.skill.id);
+  if (is("cs-programming.variables-types")) {
     const scenarios = [
       { use: "a person’s age in whole years", correct: "Integer", candidates: ["Real", "String", "Boolean", "Character"] },
       { use: "a product price such as 4.99", correct: "Real", candidates: ["Integer", "Boolean", "Character", "String"] },
@@ -212,7 +245,7 @@ function programmingQuestion(context: GenerationContext): AssessmentQuestion {
       ["Think about whether the value is a whole number, decimal, text, one character or true/false."]
     );
   }
-  if (objective === 2) {
+  if (is("cs-programming.assignment-comparison")) {
     const start = randomInt(context.rng, 1, 9);
     const increment = randomInt(context.rng, 1, 6);
     const answer = start + increment;
@@ -227,7 +260,34 @@ function programmingQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 0 }
     );
   }
-  if (objective === 4) {
+  if (is("cs-programming.input-validation")) {
+    return multipleChoice(
+      context,
+      "input-validation",
+      "A program needs an age from 0 to 120 inclusive. Which check is strongest before using the input?",
+      "Confirm it is an integer and within the inclusive range 0 to 120",
+      ["Check only that something was typed", "Accept any text and convert it later", "Check only that it is greater than zero", "Check that it has exactly three digits"],
+      "Validation needs the correct type and every required range boundary.",
+      ["Look for both a type check and a range check."]
+    );
+  }
+  if (is("cs-programming.operators-expressions")) {
+    const a = randomInt(context.rng, 2, 8);
+    const b = randomInt(context.rng, 2, 8);
+    const c = randomInt(context.rng, 1, 5);
+    const answer = a + b * c;
+    return numericByRequestedType(
+      context,
+      `operator-precedence-${a}-${b}-${c}`,
+      `Evaluate ${a} + ${b} * ${c} using standard operator precedence.`,
+      answer,
+      [(a + b) * c, a * b + c, a + b + c, answer + c, Math.max(1, answer - b)],
+      `Multiplication happens before addition: ${b} × ${c} = ${b * c}, then ${a} + ${b * c} = ${answer}.`,
+      ["Use multiplication before addition unless brackets change the order."],
+      { digits: 0 }
+    );
+  }
+  if (is("cs-programming.subroutines")) {
     const functionCase = context.rng() < 0.5;
     return multipleChoice(
       context,
@@ -243,14 +303,14 @@ function programmingQuestion(context: GenerationContext): AssessmentQuestion {
       ["Functions return values; procedures perform actions."]
     );
   }
-  return generateConceptQuestion(context);
+  throw new Error(`No programming generator registered for ${context.skill.id}`);
 }
 
 function logicQuestion(context: GenerationContext): AssessmentQuestion {
-  const objective = context.objective.order;
+  const is = (...ids: string[]) => ids.includes(context.skill.id);
   const a = context.rng() < 0.5;
   const b = context.rng() < 0.5;
-  if (objective === 0) {
+  if (is("cs-logic.not-operation")) {
     return booleanAnswer(
       context,
       `not-${a}`,
@@ -260,8 +320,8 @@ function logicQuestion(context: GenerationContext): AssessmentQuestion {
       "NOT changes TRUE to FALSE and FALSE to TRUE."
     );
   }
-  if (objective === 1 || objective === 2) {
-    const and = objective === 1;
+  if (is("cs-logic.and-operation", "cs-logic.or-operation")) {
+    const and = is("cs-logic.and-operation");
     const answer = and ? a && b : a || b;
     return booleanAnswer(
       context,
@@ -274,7 +334,7 @@ function logicQuestion(context: GenerationContext): AssessmentQuestion {
       and ? "Both inputs must be TRUE for AND." : "At least one input must be TRUE for OR."
     );
   }
-  if (objective === 3) {
+  if (is("cs-logic.truth-tables")) {
     const inputs = randomInt(context.rng, 2, Math.min(6, 2 + context.difficulty));
     const answer = 2 ** inputs;
     return numericByRequestedType(
@@ -288,13 +348,82 @@ function logicQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 0 }
     );
   }
-  return generateConceptQuestion(context);
+  if (is("cs-logic.combined-logic")) {
+    const a = context.rng() < 0.5;
+    const b = context.rng() < 0.5;
+    const c = context.rng() < 0.5;
+    const answer = !a && (b || c);
+    return booleanAnswer(
+      context,
+      `combined-${a}-${b}-${c}`,
+      `Evaluate NOT ${a ? "TRUE" : "FALSE"} AND (${b ? "TRUE" : "FALSE"} OR ${c ? "TRUE" : "FALSE"}).`,
+      answer,
+      `Evaluate the bracket first, then apply NOT and AND: NOT ${a ? "TRUE" : "FALSE"} AND (${b || c ? "TRUE" : "FALSE"}) = ${answer ? "TRUE" : "FALSE"}.`,
+      "Brackets first, then NOT, then AND."
+    );
+  }
+  throw new Error(`No logic generator registered for ${context.skill.id}`);
 }
 
+function systemsQuestion(context: GenerationContext): AssessmentQuestion {
+  const scenarios: Record<string, { prompt: string; correct: string; distractors: string[]; why: string; hint: string }> = {
+    "cs-systems.hardware-software": {
+      prompt: "Which item is system software rather than application software?",
+      correct: "An operating system that manages hardware and files",
+      distractors: ["A spreadsheet used to model a budget", "A game controlled by the learner", "A browser used to read web pages"],
+      why: "System software manages the computer platform; applications perform user-facing tasks.",
+      hint: "Choose the software that manages the computer itself.",
+    },
+    "cs-systems.cpu-components": {
+      prompt: "Which CPU component performs arithmetic and logical operations?",
+      correct: "Arithmetic logic unit (ALU)",
+      distractors: ["Control unit", "Register", "Secondary storage"],
+      why: "The ALU performs arithmetic and logical operations; the control unit coordinates and registers hold small amounts of working data.",
+      hint: "The name arithmetic logic unit is the strongest clue.",
+    },
+    "cs-systems.fetch-decode-execute": {
+      prompt: "What is the correct order of the instruction cycle?",
+      correct: "Fetch → Decode → Execute",
+      distractors: ["Decode → Fetch → Execute", "Execute → Decode → Fetch", "Fetch → Execute → Decode"],
+      why: "The CPU fetches an instruction, decodes it, then executes it before the cycle repeats.",
+      hint: "The instruction must be retrieved before it can be interpreted or run.",
+    },
+    "cs-systems.memory-hierarchy": {
+      prompt: "Which statement about the memory hierarchy is correct?",
+      correct: "Cache is faster and smaller than secondary storage, while RAM is normally volatile",
+      distractors: ["Secondary storage is always faster than cache", "RAM always retains its contents without power", "Cache and secondary storage have identical capacity and speed"],
+      why: "The hierarchy trades speed, capacity and persistence across cache, RAM and secondary storage.",
+      hint: "Compare speed, size and whether power is required.",
+    },
+    "cs-systems.networks-security": {
+      prompt: "Which pairing gives the most appropriate safeguard for a phishing attempt?",
+      correct: "Verify the sender through a trusted route before following a link",
+      distractors: ["Disable every security update", "Share the password with the message sender", "Open the link to see whether it is safe"],
+      why: "Independent verification reduces the risk of trusting a fraudulent message.",
+      hint: "Use a separate trusted channel rather than links or details in the message.",
+    },
+  };
+  const scenario = scenarios[context.skill.id];
+  if (!scenario) throw new Error(`No systems generator registered for ${context.skill.id}`);
+  return multipleChoice(context, `systems-${context.skill.slug}`, scenario.prompt, scenario.correct, scenario.distractors, scenario.why, [scenario.hint]);
+}
+
+const CS_PREFIX_GENERATORS: [string, (context: GenerationContext) => AssessmentQuestion][] = [
+  ["cs-data.", dataQuestion],
+  ["cs-algorithms.", algorithmsQuestion],
+  ["cs-programming.", programmingQuestion],
+  ["cs-logic.", logicQuestion],
+  ["cs-systems.", systemsQuestion],
+];
+
+const CS_SKILL_PREFIXES = CS_PREFIX_GENERATORS.map(([prefix]) => prefix);
+
+export function canGenerateComputerScienceSkill(skillId: string): boolean {
+  return CS_SKILL_PREFIXES.some((prefix) => skillId.startsWith(prefix));
+}
+
+/** Stable-skill registration for the Computer Science specialist generators. */
 export function generateComputerScienceQuestion(context: GenerationContext): AssessmentQuestion | null {
-  if (context.topic.id === "cs-data") return dataQuestion(context);
-  if (context.topic.id === "cs-algorithms") return algorithmsQuestion(context);
-  if (context.topic.id === "cs-programming") return programmingQuestion(context);
-  if (context.topic.id === "cs-logic") return logicQuestion(context);
-  return null;
+  const registration = CS_PREFIX_GENERATORS.find(([prefix]) => context.skill.id.startsWith(prefix));
+  return registration ? registration[1](context) : null;
 }

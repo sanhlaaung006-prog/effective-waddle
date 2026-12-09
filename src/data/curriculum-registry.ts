@@ -1,4 +1,13 @@
 import { ALL_TOPICS, SUBJECTS, type ExamBoard, type Subject, type Topic } from "./curriculum";
+import {
+  SKILLS,
+  SKILL_GRAPH_SCHEMA_VERSION,
+  findSkill,
+  skillsForTopic,
+  validateSkillGraph,
+  type SkillDefinition,
+} from "../domain/learning/skills";
+import type { PolicyDecisionRecord } from "../domain/learning/policy";
 
 export type VerificationStatus = "verified" | "unverified" | "needs-review";
 export type QuestionType =
@@ -10,6 +19,15 @@ export type QuestionType =
   | "matching"
   | "ordering";
 
+export type AnswerVerification =
+  | { kind: "option-text"; correctText: string }
+  | { kind: "option-texts"; correctTexts: string[] }
+  | { kind: "boolean"; correctAnswer: boolean }
+  | { kind: "numeric"; value: number; tolerance: number; unit?: string }
+  | { kind: "short-text"; acceptedAnswers: string[] }
+  | { kind: "matching-pairs"; pairs: { prompt: string; option: string }[] }
+  | { kind: "ordering"; order: number[] };
+
 export interface SourceReference {
   title: string;
   url?: string;
@@ -19,8 +37,14 @@ export interface SourceReference {
   verificationStatus: VerificationStatus;
 }
 
+/**
+ * Compatibility view for older generator/export callers. The authoritative
+ * model is SkillDefinition; these entries are generated from the authored
+ * skill graph, never from topic.keyPoints.
+ */
 export interface LearningObjective {
   id: string;
+  skillId: string;
   topicId: string;
   statement: string;
   order: number;
@@ -30,23 +54,14 @@ export interface CurriculumLesson {
   id: string;
   topicId: string;
   title: string;
-  objectiveIds: string[];
-  stages: (
-    | "introduction"
-    | "explanation"
-    | "demonstration"
-    | "guided-practice"
-    | "independent-practice"
-    | "application"
-    | "assessment"
-    | "summary"
-  )[];
+  skillIds: string[];
+  instructionalModel: "adaptive-v1";
 }
 
 export interface CurriculumUnit {
   id: string;
   title: string;
-  topics: { id: string; title: string; objectiveIds: string[] }[];
+  topics: { id: string; title: string; skillIds: string[] }[];
 }
 
 export interface CurriculumPackage {
@@ -66,12 +81,27 @@ export interface CurriculumPackage {
   units: CurriculumUnit[];
 }
 
+export interface QuestionGenerationTrace {
+  engine: string;
+  seed: string;
+  operators: string[];
+  scenario?: string;
+  baseQuestionId: string;
+  sourceQuestionIds: string[];
+}
+
 interface QuestionBase {
   id: string;
   qualification: ExamBoard;
   subjectId: string;
   topicId: string;
-  objectiveId: string;
+  /** Stable authored skill target. */
+  skillId: string;
+  /** Legacy persisted field; new questions must not populate it. */
+  objectiveId?: string;
+  /** Task blueprint used by the adaptive policy. */
+  blueprintId?: string;
+  policyVersion?: string;
   difficulty: 1 | 2 | 3 | 4 | 5;
   prompt: string;
   explanation: string;
@@ -80,6 +110,12 @@ interface QuestionBase {
   marks: number;
   sourceReferences: SourceReference[];
   verificationStatus: VerificationStatus;
+  /** Independent answer contract checked before a generated item is published. */
+  answerVerification?: AnswerVerification;
+  /** Procedural variation audit trail; descriptive and never used as an answer key. */
+  generationTrace?: QuestionGenerationTrace;
+  /** Policy audit record attached when an adaptive session selects this item. */
+  policyDecision?: PolicyDecisionRecord;
 }
 
 export interface MultipleChoiceQuestion extends QuestionBase {
@@ -146,28 +182,36 @@ export type QuestionResponse =
 const AUTHORING_DECISION =
   "Original explanations and questions authored for TutorTwin. Official syllabus alignment is pending document-level review.";
 
+export function skillIdForAnchor(topicId: string, index: number): string {
+  const skills = skillsForTopic(topicId);
+  if (!skills.length) throw new Error(`No authored skills for ${topicId}`);
+  return skills[Math.min(Math.max(0, index), skills.length - 1)].id;
+}
+
+/** @deprecated Use skillIdForAnchor or a direct stable skill ID. */
 export function objectiveIdFor(topicId: string, index: number): string {
-  return `${topicId}-lo-${index + 1}`;
+  return skillIdForAnchor(topicId, index);
 }
 
 export function questionIdFor(topicId: string, index: number): string {
   return `${topicId}-q-${index + 1}`;
 }
 
-function objectivesFor(topic: Topic): LearningObjective[] {
-  return topic.keyPoints.map((statement, index) => ({
-    id: objectiveIdFor(topic.id, index),
-    topicId: topic.id,
-    statement,
-    order: index,
-  }));
+function objectiveView(skill: SkillDefinition): LearningObjective {
+  return {
+    id: skill.id,
+    skillId: skill.id,
+    topicId: skill.topicId,
+    statement: skill.performance,
+    order: skillsForTopic(skill.topicId).findIndex((item) => item.id === skill.id),
+  };
 }
 
 function packageFor(subject: Subject): CurriculumPackage {
   const topics = subject.topics.map((topic) => ({
     id: topic.id,
     title: topic.title,
-    objectiveIds: objectivesFor(topic).map((objective) => objective.id),
+    skillIds: skillsForTopic(topic.id).map((skill) => skill.id),
   }));
 
   return {
@@ -187,7 +231,7 @@ function packageFor(subject: Subject): CurriculumPackage {
     units: [
       {
         id: `${subject.id}-unit-core`,
-        title: "Core learning sequence",
+        title: "Skill graph",
         topics,
       },
     ],
@@ -196,23 +240,15 @@ function packageFor(subject: Subject): CurriculumPackage {
 
 export const CURRICULUM_PACKAGES: CurriculumPackage[] = SUBJECTS.map(packageFor);
 
-export const LEARNING_OBJECTIVES: LearningObjective[] = ALL_TOPICS.flatMap(({ topic }) => objectivesFor(topic));
+/** Compatibility export. New code should import SKILLS from the skill graph. */
+export const LEARNING_OBJECTIVES: LearningObjective[] = SKILLS.map(objectiveView);
 
 export const LESSONS: CurriculumLesson[] = ALL_TOPICS.map(({ topic }) => ({
   id: `lesson-${topic.id}`,
   topicId: topic.id,
   title: topic.title,
-  objectiveIds: objectivesFor(topic).map((objective) => objective.id),
-  stages: [
-    "introduction",
-    "explanation",
-    "demonstration",
-    "guided-practice",
-    "independent-practice",
-    "application",
-    "assessment",
-    "summary",
-  ],
+  skillIds: skillsForTopic(topic.id).map((skill) => skill.id),
+  instructionalModel: "adaptive-v1",
 }));
 
 /**
@@ -221,29 +257,30 @@ export const LESSONS: CurriculumLesson[] = ALL_TOPICS.map(({ topic }) => ({
  * generator in lib/generation rather than these fixed prompts.
  */
 function buildQuestionBank(): AssessmentQuestion[] {
-  return ALL_TOPICS.flatMap(({ subject, topic }) =>
-    topic.quiz.map((question, index) => {
-      const objectiveIndex = topic.keyPoints.length ? index % topic.keyPoints.length : 0;
+  return ALL_TOPICS.flatMap(({ subject, topic }) => {
+    const topicSkills = skillsForTopic(topic.id);
+    return topic.quiz.map((question, index) => {
+      const skill = topicSkills[index % topicSkills.length];
       return {
         id: questionIdFor(topic.id, index),
         qualification: subject.board,
         subjectId: subject.id,
         topicId: topic.id,
-        objectiveId: objectiveIdFor(topic.id, objectiveIndex),
+        skillId: skill.id,
         type: "multiple-choice" as const,
         difficulty: Math.min(5, 2 + Math.floor(index / 2)) as 1 | 2 | 3 | 4 | 5,
         prompt: question.q,
         options: question.options,
         correctIndex: question.answer,
         explanation: question.explanation,
-        hints: [topic.keyPoints[objectiveIndex] ?? "Review the lesson, then try again."],
+        hints: [skill.teachingFocus],
         estimatedSeconds: 60,
         marks: 1,
         sourceReferences: [],
         verificationStatus: "unverified" as const,
       };
-    })
-  );
+    });
+  });
 }
 
 
@@ -253,7 +290,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "GED",
     subjectId: "ged-maths",
     topicId: "g-fractions",
-    objectiveId: objectiveIdFor("g-fractions", 0),
+    skillId: objectiveIdFor("g-fractions", 0),
     type: "multiple-select",
     difficulty: 2,
     prompt: "Select every fraction equivalent to 1/2.",
@@ -271,7 +308,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "GED",
     subjectId: "ged-maths",
     topicId: "g-fractions",
-    objectiveId: objectiveIdFor("g-fractions", 1),
+    skillId: objectiveIdFor("g-fractions", 1),
     type: "numeric",
     difficulty: 3,
     prompt: "One batch uses 3/4 cup of flour. How many cups are needed for 2.5 batches?",
@@ -291,7 +328,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "GED",
     subjectId: "ged-maths",
     topicId: "g-algebra",
-    objectiveId: objectiveIdFor("g-algebra", 2),
+    skillId: objectiveIdFor("g-algebra", 2),
     type: "numeric",
     difficulty: 5,
     prompt: "A line passes through (2, 3) and (6, 11). What is its gradient (slope)?",
@@ -309,7 +346,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "GED",
     subjectId: "ged-maths",
     topicId: "g-algebra",
-    objectiveId: objectiveIdFor("g-algebra", 0),
+    skillId: objectiveIdFor("g-algebra", 0),
     type: "true-false",
     difficulty: 2,
     prompt: "True or false: the solution to 2x + 4 = 12 is x = 4.",
@@ -326,7 +363,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "IGCSE",
     subjectId: "igcse-maths",
     topicId: "m-numbers",
-    objectiveId: objectiveIdFor("m-numbers", 1),
+    skillId: objectiveIdFor("m-numbers", 1),
     type: "numeric",
     difficulty: 3,
     prompt: "A price rises from $80 to $92. What is the percentage increase?",
@@ -345,7 +382,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "IGCSE",
     subjectId: "igcse-maths",
     topicId: "m-algebra",
-    objectiveId: objectiveIdFor("m-algebra", 0),
+    skillId: objectiveIdFor("m-algebra", 0),
     type: "short-text",
     difficulty: 1,
     prompt: "Simplify 3x + 2x. Write your answer without spaces.",
@@ -362,7 +399,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "IGCSE",
     subjectId: "igcse-maths",
     topicId: "m-geometry",
-    objectiveId: objectiveIdFor("m-geometry", 1),
+    skillId: objectiveIdFor("m-geometry", 1),
     type: "numeric",
     difficulty: 3,
     prompt: "A right-angled triangle has perpendicular sides 9 cm and 12 cm. How long is the hypotenuse?",
@@ -381,7 +418,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "IGCSE",
     subjectId: "igcse-cs",
     topicId: "cs-data",
-    objectiveId: objectiveIdFor("cs-data", 0),
+    skillId: objectiveIdFor("cs-data", 0),
     type: "matching",
     difficulty: 2,
     prompt: "Match each binary number to its denary value.",
@@ -400,7 +437,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "IGCSE",
     subjectId: "igcse-cs",
     topicId: "cs-algorithms",
-    objectiveId: objectiveIdFor("cs-algorithms", 4),
+    skillId: objectiveIdFor("cs-algorithms", 4),
     type: "ordering",
     difficulty: 3,
     prompt: "Put these binary-search steps in a logical order.",
@@ -423,7 +460,7 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
     qualification: "IGCSE",
     subjectId: "igcse-cs",
     topicId: "cs-logic",
-    objectiveId: objectiveIdFor("cs-logic", 1),
+    skillId: objectiveIdFor("cs-logic", 1),
     type: "true-false",
     difficulty: 2,
     prompt: "True or false: TRUE AND FALSE evaluates to TRUE.",
@@ -440,15 +477,17 @@ const SUPPLEMENTAL_QUESTIONS: AssessmentQuestion[] = [
 export const QUESTION_BANK: AssessmentQuestion[] = [...buildQuestionBank(), ...SUPPLEMENTAL_QUESTIONS];
 
 const QUESTION_MAP = new Map(QUESTION_BANK.map((question) => [question.id, question]));
-const OBJECTIVE_MAP = new Map(LEARNING_OBJECTIVES.map((objective) => [objective.id, objective]));
+const SKILL_GRAPH_MAP = new Map(SKILLS.map((skill) => [skill.id, skill]));
 const TOPIC_MAP = new Map(ALL_TOPICS.map(({ subject, topic }) => [topic.id, { subject, topic }]));
 
 export function findQuestion(questionId: string): AssessmentQuestion | undefined {
   return QUESTION_MAP.get(questionId);
 }
 
+/** @deprecated Use findSkill from domain/learning/skills. */
 export function findObjective(objectiveId: string): LearningObjective | undefined {
-  return OBJECTIVE_MAP.get(objectiveId);
+  const skill = SKILL_GRAPH_MAP.get(objectiveId);
+  return skill ? objectiveView(skill) : undefined;
 }
 
 export function questionsForTopic(topicId: string): AssessmentQuestion[] {
@@ -459,18 +498,19 @@ export function questionsForSubject(subjectId: string): AssessmentQuestion[] {
   return QUESTION_BANK.filter((question) => question.subjectId === subjectId);
 }
 
+/** @deprecated Use skillsForTopic from the authored skill graph. */
 export function objectivesForTopic(topicId: string): LearningObjective[] {
-  return LEARNING_OBJECTIVES.filter((objective) => objective.topicId === topicId);
+  return skillsForTopic(topicId).map(objectiveView);
 }
 
 export function validateQuestion(question: AssessmentQuestion): string[] {
   const errors: string[] = [];
   if (!question.id.trim()) errors.push("Question id is required.");
   if (!question.prompt.trim()) errors.push("Question prompt is required.");
-  if (!question.objectiveId.trim()) errors.push("Learning objective id is required.");
-  if (!OBJECTIVE_MAP.has(question.objectiveId)) errors.push("Learning objective does not exist.");
-  if (OBJECTIVE_MAP.get(question.objectiveId)?.topicId !== question.topicId) {
-    errors.push("Learning objective belongs to a different topic.");
+  if (!question.skillId.trim()) errors.push("Skill id is required.");
+  if (!SKILL_GRAPH_MAP.has(question.skillId)) errors.push("Skill does not exist in the authored graph.");
+  if (SKILL_GRAPH_MAP.get(question.skillId)?.topicId !== question.topicId) {
+    errors.push("Skill belongs to a different topic.");
   }
   if (!TOPIC_MAP.has(question.topicId)) errors.push("Topic does not exist.");
   if (TOPIC_MAP.get(question.topicId)?.subject.id !== question.subjectId) {
@@ -482,6 +522,11 @@ export function validateQuestion(question: AssessmentQuestion): string[] {
   if (!Number.isInteger(question.marks) || question.marks <= 0) errors.push("Marks must be a positive whole number.");
   if (!Number.isInteger(question.difficulty) || question.difficulty < 1 || question.difficulty > 5) {
     errors.push("Difficulty must be an integer between 1 and 5.");
+  }
+  if (question.blueprintId) {
+    const blueprint = SKILL_GRAPH_MAP.get(question.skillId)?.blueprints.find((item) => item.id === question.blueprintId);
+    if (!blueprint) errors.push("Task blueprint does not exist for this skill.");
+    else if (!blueprint.formats.includes(question.type)) errors.push("Question format is not allowed by its task blueprint.");
   }
   if (!question.explanation.trim()) errors.push("An explanation is required before publication.");
   if (!question.hints.length || question.hints.some((hint) => !hint.trim())) errors.push("At least one usable hint is required.");
@@ -528,9 +573,11 @@ export function validateQuestion(question: AssessmentQuestion): string[] {
 
 export function exportCurriculumBundle() {
   return {
-    schemaVersion: 1 as const,
+    schemaVersion: 2 as const,
+    skillGraphVersion: SKILL_GRAPH_SCHEMA_VERSION,
+    skillGraphErrors: validateSkillGraph(),
     packages: CURRICULUM_PACKAGES,
-    objectives: LEARNING_OBJECTIVES,
+    skills: SKILLS,
     lessons: LESSONS,
     questions: QUESTION_BANK,
   };

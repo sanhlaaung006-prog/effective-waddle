@@ -11,24 +11,20 @@ export type { ImportedDoc };
 interface StudyDataContextValue {
   completed: Record<string, boolean>;
   quizBest: Record<string, number>;
-  knownCards: Record<string, boolean>;
   docs: ImportedDoc[];
   settings: AiSettings;
   allChunks: Chunk[];
   totalTopics: number;
   doneTopics: number;
-  knownCount: number;
   chunkCount: number;
   online: boolean;
   connectionName: string;
   setCompleted: Dispatch<SetStateAction<Record<string, boolean>>>;
   setQuizBest: Dispatch<SetStateAction<Record<string, number>>>;
-  setKnownCards: Dispatch<SetStateAction<Record<string, boolean>>>;
   setDocs: Dispatch<SetStateAction<ImportedDoc[]>>;
   setSettings: Dispatch<SetStateAction<AiSettings>>;
   toggleTopic: (topicId: string) => void;
   recordQuiz: (topicId: string, percent: number) => void;
-  toggleKnownCard: (cardId: string) => void;
   addDocument: (title: string, text: string) => ImportedDoc | null;
   removeDocument: (id: string) => void;
   clearStudyData: () => void;
@@ -52,7 +48,6 @@ function initialSettings(): AiSettings {
 export function StudyDataProvider({ children }: { children: ReactNode }) {
   const [completed, setCompleted] = useLocalStorage<Record<string, boolean>>("tt_completed_v1", {});
   const [quizBest, setQuizBest] = useLocalStorage<Record<string, number>>("tt_quizbest_v1", {});
-  const [knownCards, setKnownCards] = useLocalStorage<Record<string, boolean>>("tt_cards_v1", {});
   const [docs, setDocs] = useLocalStorage<ImportedDoc[]>("tt_docs_v1", []);
   const [storedSettings, setStoredSettings] = useLocalStorage<AiSettings>("tt_settings_v3", initialSettings());
   const { notify } = useToast();
@@ -78,7 +73,6 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
 
   const totalTopics = ALL_TOPICS.length;
   const doneTopics = ALL_TOPICS.filter(({ topic }) => completed[topic.id]).length;
-  const knownCount = Object.values(knownCards).filter(Boolean).length;
   const chunkCount = docs.reduce((sum, doc) => sum + doc.chunks.length, 0);
 
   function toggleTopic(topicId: string) {
@@ -92,12 +86,6 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
   function recordQuiz(topicId: string, percent: number) {
     setQuizBest((current) => ({ ...current, [topicId]: Math.max(current[topicId] ?? 0, percent) }));
     notify(percent === 100 ? "Perfect score — result saved." : `Quiz result saved — ${percent}%.`);
-  }
-
-  function toggleKnownCard(cardId: string) {
-    const willBeKnown = !knownCards[cardId];
-    setKnownCards((current) => ({ ...current, [cardId]: !current[cardId] }));
-    notify(willBeKnown ? "Card marked as known." : "Card added back to review.", willBeKnown ? "success" : "info");
   }
 
   function addDocument(title: string, text: string): ImportedDoc | null {
@@ -128,6 +116,7 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
     const keys = [
       "tt_completed_v1",
       "tt_quizbest_v1",
+      // Legacy flashcard records are purged, never exposed as active state.
       "tt_cards_v1",
       "tt_docs_v1",
       "tt_settings_v1",
@@ -146,24 +135,20 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
   const value: StudyDataContextValue = {
     completed,
     quizBest,
-    knownCards,
     docs,
     settings,
     allChunks,
     totalTopics,
     doneTopics,
-    knownCount,
     chunkCount,
     online: isTutorOnline(settings),
     connectionName: connectionLabel(settings),
     setCompleted,
     setQuizBest,
-    setKnownCards,
     setDocs,
     setSettings,
     toggleTopic,
     recordQuiz,
-    toggleKnownCard,
     addDocument,
     removeDocument,
     clearStudyData,

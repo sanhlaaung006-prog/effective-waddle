@@ -1,13 +1,13 @@
 {
   "name": "TutorTwin — Adaptive GED & IGCSE learning",
   "short_name": "TutorTwin",
-  "description": "Structured lessons, deterministic practice, spaced revision and adaptive learning for GED and Cambridge IGCSE.",
+  "description": "Structured lessons, deterministic practice, adaptive review and open-ended learning for GED and Cambridge IGCSE.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#12101b",
+  "theme_color": "#12101b",
   "categories": ["education", "productivity"],
   "icons": [
     {

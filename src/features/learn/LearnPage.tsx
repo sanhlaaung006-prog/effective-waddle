@@ -1,28 +1,30 @@
-import { useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useMemo, useState, type CSSProperties } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { ExamBoard } from "../../data/curriculum";
 import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import {
   ExamBoardSwitch,
   SubjectGrid,
-  TopicChoiceGrid,
   findSubject,
   findTopic,
 } from "../../components/study/StudyCatalog";
 import { useStudyData } from "../../state/StudyDataContext";
-import {
-  objectivesForTopic,
-  type AssessmentQuestion,
-  type QuestionResponse,
-} from "../../data/curriculum-registry";
-import {
-  createLearningSessionSeed,
-  generateLearningSession,
-} from "../../lib/generation/question-generator";
-import { correctAnswerLabel, evaluateResponse, type EvaluationResult } from "../../lib/assessment/evaluator";
-import { EvaluationFeedback, QuestionRenderer } from "../../components/assessment/QuestionRenderer";
+import type { AssessmentQuestion } from "../../data/curriculum-registry";
+import { createDirectPolicyDecision, type PolicyDecisionRecord } from "../../domain/learning/policy";
+import { buildLessonPlan, type LessonPlan, type LessonStep } from "../../domain/learning/lesson-policy";
+import { findSkill, skillsForTopic } from "../../domain/learning/skills";
+import { createLearningSessionSeed, generateQuestionForTarget } from "../../lib/generation/question-generator";
+import { CharacterAvatar } from "../characters/StudyCharacters";
+import { characterFor } from "../characters/character-data";
 import { useLearningData } from "../learning/LearningDataContext";
+import {
+  LessonMission,
+  LessonModel,
+  LessonPractice,
+  LessonSummary,
+  MasteryCheck,
+} from "./LessonExperience";
 
 export function LearnPage() {
   const { topicId, subjectId } = useParams();
@@ -41,7 +43,7 @@ function SubjectPicker() {
       <PageHeader
         eyebrow="LEARN"
         title="What would you like to learn?"
-        description="Choose a subject, then a topic. Each lesson is short and focused."
+        description="Choose a subject, then follow a short, interactive path. Every tap updates your learner model."
         action={<ExamBoardSwitch value={board} onChange={setBoard} />}
       />
       <SubjectGrid board={board} onSelect={(subject) => navigate(`/learn/subject/${subject.id}`)} />
@@ -49,10 +51,26 @@ function SubjectPicker() {
   );
 }
 
+const NODE_OFFSETS = [0, -58, -78, -58, 0, 58, 78, 58];
+const PATH_ROW_HEIGHT = 146;
+const PATH_TOP = 76;
+
+function subjectPath(topicCount: number): string {
+  const points = Array.from({ length: topicCount }, (_, index) => ({
+    x: 425 + NODE_OFFSETS[index % NODE_OFFSETS.length],
+    y: PATH_TOP + index * PATH_ROW_HEIGHT,
+  }));
+  return points.slice(1).reduce((path, point, index) => {
+    const previous = points[index];
+    return `${path} C ${previous.x} ${previous.y + PATH_ROW_HEIGHT / 2}, ${point.x} ${point.y - PATH_ROW_HEIGHT / 2}, ${point.x} ${point.y}`;
+  }, `M ${points[0]?.x ?? 425} ${points[0]?.y ?? PATH_TOP}`);
+}
+
 function SubjectTopics({ subjectId }: { subjectId: string }) {
   const navigate = useNavigate();
   const subject = findSubject(subjectId);
-  const { completed } = useStudyData();
+  const { completed, quizBest } = useStudyData();
+  const { preferences, topicMasteryFor } = useLearningData();
 
   if (!subject) {
     return (
@@ -66,127 +84,154 @@ function SubjectTopics({ subjectId }: { subjectId: string }) {
     );
   }
 
-  const nextTopic = subject.topics.find((topic) => !completed[topic.id]) ?? subject.topics[0];
+  const nextIndex = subject.topics.findIndex((topic) => !completed[topic.id]);
+  const currentIndex = nextIndex < 0 ? 0 : nextIndex;
+  const nextTopic = subject.topics[currentIndex];
+  const doneCount = subject.topics.filter((topic) => completed[topic.id]).length;
+  const completion = Math.round((doneCount / subject.topics.length) * 100);
+  const companion = characterFor(preferences.companion);
+  const pathHeight = PATH_TOP * 2 + Math.max(0, subject.topics.length - 1) * PATH_ROW_HEIGHT;
 
   return (
-    <section className="page">
+    <section className="page subject-path-page">
       <button className="back-link" type="button" onClick={() => navigate("/learn")}>
         <Icon name="arrow-left" size={15} /> All subjects
       </button>
-      <PageHeader
-        eyebrow={`${subject.board} · ${subject.code}`}
-        title={subject.name}
-        description={`${subject.topics.length} bite-size topics. Choose one to begin.`}
-        action={
-          <button className="btn btn-primary" type="button" onClick={() => navigate(`/learn/${nextTopic.id}`)}>
-            {completed[nextTopic.id] ? "Review first topic" : "Start first topic"}
-            <Icon name="arrow-right" size={16} />
-          </button>
-        }
-      />
-      <TopicChoiceGrid subject={subject} onSelect={(topic) => navigate(`/learn/${topic.id}`)} />
+
+      <header className="path-hero">
+        <div>
+          <p className="eyebrow">{subject.board} · {subject.code} · YOUR LEARNING PATH</p>
+          <h1>{subject.name}</h1>
+          <p>Short challenges, instant feedback and a path that adapts as you go.</p>
+        </div>
+        <div className="path-completion" style={{ "--path-completion": `${completion * 3.6}deg` } as CSSProperties}>
+          <strong>{completion}%</strong>
+          <span>{doneCount}/{subject.topics.length} complete</span>
+        </div>
+      </header>
+
+      <section className="path-unit-card">
+        <div>
+          <span className="path-unit-kicker">SECTION 1 · {subject.topics.length} SHORT LESSONS</span>
+          <h2>{doneCount === subject.topics.length ? "Path complete — keep it fresh" : doneCount ? "Keep your streak going" : "Start your learning adventure"}</h2>
+          <p>{doneCount === subject.topics.length ? "Every lesson is open for review. Pick any node to strengthen your recall." : `Next up: ${nextTopic.title}`}</p>
+        </div>
+        <button className="btn btn-primary" type="button" onClick={() => navigate(`/learn/${nextTopic.id}`)}>
+          {doneCount ? "Continue" : "Start"} <Icon name="arrow-right" size={16} />
+        </button>
+      </section>
+
+      <div className="learning-path" style={{ height: pathHeight }}>
+        <svg className="path-track" viewBox={`0 0 850 ${pathHeight}`} preserveAspectRatio="none" aria-hidden="true">
+          <path d={subjectPath(subject.topics.length)} />
+        </svg>
+        {subject.topics.map((topic, index) => {
+          const done = Boolean(completed[topic.id]);
+          const current = index === currentIndex;
+          const mastery = topicMasteryFor(topic.id);
+          const offset = NODE_OFFSETS[index % NODE_OFFSETS.length];
+          return (
+            <div className="path-node-row" key={topic.id} style={{ height: PATH_ROW_HEIGHT }}>
+              <div
+                className={`path-node-anchor ${done ? "done" : ""} ${current ? "current" : ""}`}
+                style={{ "--node-offset": `${offset}px`, "--node-delay": `${Math.min(index * 45, 400)}ms` } as CSSProperties}
+              >
+                {current && <span className="path-start-tag">{doneCount === subject.topics.length ? "REVIEW" : "START"}</span>}
+                {current && (
+                  <span className="path-companion" aria-hidden="true">
+                    <CharacterAvatar character={companion.id} mood="happy" size={72} />
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={`path-node ${done ? "done" : ""} ${current ? "current" : ""}`}
+                  onClick={() => navigate(`/learn/${topic.id}`)}
+                  aria-label={`${index + 1}. ${topic.title}. ${done ? "Completed" : mastery ? `${mastery}% estimated success` : "Not started"}. Open lesson.`}
+                  aria-current={current ? "step" : undefined}
+                >
+                  <span className="path-node-inner">
+                    {done ? <Icon name="check" size={28} /> : current ? <Icon name="play" size={25} /> : <span>{index + 1}</span>}
+                  </span>
+                </button>
+                <span className="path-node-label">
+                  <strong>{topic.title}</strong>
+                  <small>{done ? "Completed · review" : mastery ? `${mastery}% success${quizBest[topic.id] !== undefined ? ` · Best ${quizBest[topic.id]}%` : ""}` : current ? "Your next lesson" : "Open to explore"}</small>
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
 
-const LESSON_STAGES = [
-  { id: "introduction", label: "Objectives" },
-  { id: "explanation", label: "Explanation" },
-  { id: "demonstration", label: "Example" },
-  { id: "guided-practice", label: "Guided" },
-  { id: "independent-practice", label: "Practice" },
-  { id: "application", label: "Application" },
-  { id: "assessment", label: "Check" },
-  { id: "summary", label: "Summary" },
-] as const;
+type LessonTarget = {
+  skillId: string;
+  difficulty: 1 | 2 | 3 | 4 | 5;
+  blueprintId: string;
+  decision: PolicyDecisionRecord;
+};
 
-type StageId = typeof LESSON_STAGES[number]["id"];
-
-function initialResponse(question: AssessmentQuestion): QuestionResponse | null {
-  if (question.type === "matching") return { type: "matching", matches: question.prompts.map(() => -1) };
-  if (question.type === "ordering") return { type: "ordering", order: question.items.map((_, index) => index) };
-  return null;
-}
-
-function responseReady(response: QuestionResponse | null): boolean {
-  if (!response) return false;
-  if (response.type === "multiple-select") return response.indices.length > 0;
-  if (response.type === "numeric" || response.type === "short-text") return response.value.trim().length > 0;
-  if (response.type === "matching") return response.matches.every((match) => match >= 0);
-  return true;
-}
-
-function LessonPractice({
-  question,
-  allowHint,
-  onContinue,
-  label,
-}: {
-  question: AssessmentQuestion;
-  allowHint: boolean;
-  onContinue: () => void;
-  label?: string;
-}) {
-  const { recordAttempt } = useLearningData();
-  const [response, setResponse] = useState<QuestionResponse | null>(() => initialResponse(question));
-  const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
-  const [hintVisible, setHintVisible] = useState(false);
-  const [hintsUsed, setHintsUsed] = useState(0);
-  const [startedAt] = useState(Date.now());
-
-  function check() {
-    if (!responseReady(response)) return;
-    const result = evaluateResponse(question, response);
-    setEvaluation(result);
-    recordAttempt({
-      question,
-      response,
-      source: "lesson",
-      hintsUsed,
-      durationMs: Date.now() - startedAt,
-    });
-  }
-
-  return (
-    <div className="lesson-practice">
-      <p className="eyebrow">{label ?? (allowHint ? "GUIDED PRACTICE" : "INDEPENDENT PRACTICE")}</p>
-      <h2>{question.prompt}</h2>
-      <QuestionRenderer
-        question={question}
-        value={response}
-        onChange={(next) => { setResponse(next); setEvaluation(null); }}
-        disabled={Boolean(evaluation)}
-        evaluation={evaluation}
-      />
-      {!evaluation && (
-        <div className="quiz-support">
-          {allowHint && (
-            <button className="btn btn-ghost" type="button" onClick={() => { setHintVisible(true); setHintsUsed(1); }} disabled={hintVisible}>
-              {hintVisible ? "Hint shown" : "Need a hint?"}
-            </button>
-          )}
-          <button className="btn btn-primary" type="button" onClick={check} disabled={!responseReady(response)}>
-            Check answer
-          </button>
-        </div>
-      )}
-      {hintVisible && !evaluation && <div className="hint-box"><strong>Hint</strong> {question.hints[0]}</div>}
-      {evaluation && <EvaluationFeedback evaluation={evaluation} question={question} showCompanion />}
-      {evaluation && (
-        <button className="btn btn-primary" type="button" onClick={onContinue}>
-          Continue <Icon name="arrow-right" size={16} />
-        </button>
-      )}
-    </div>
-  );
+function lessonQuestion(
+  topicId: string,
+  target: LessonTarget,
+  profile: ReturnType<typeof useLearningData>["profile"],
+  seed: string,
+  index: number
+): AssessmentQuestion {
+  return generateQuestionForTarget({
+    topicId,
+    skillId: target.skillId,
+    difficulty: target.difficulty,
+    blueprintId: target.blueprintId,
+    profile,
+    seed,
+    index,
+    policyDecision: target.decision,
+  });
 }
 
 function LessonView({ topicId }: { topicId: string }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { completed, toggleTopic } = useStudyData();
-  const { profile, topicMasteryFor, hydrated } = useLearningData();
+  const { profile, topicMasteryFor, hydrated, todayXp } = useLearningData();
   const entry = findTopic(topicId);
-  const [stageIndex, setStageIndex] = useState(0);
+  const [lessonSeed] = useState(() => createLearningSessionSeed(`lesson-${topicId}`));
+  const [stepIndex, setStepIndex] = useState(0);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [runtimeSteps, setRuntimeSteps] = useState<LessonStep[] | null>(null);
+  const focusSkill = searchParams.get("skill");
+
+  const basePlan = useMemo(
+    () => buildLessonPlan({ topicId, states: profile.skillStates, now: profile.generatedAt, seed: lessonSeed }),
+    // Freeze the instructional plan while answers update the learner model.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [topicId, lessonSeed, hydrated]
+  );
+  const plan: LessonPlan = useMemo(() => ({
+    ...basePlan,
+    steps: runtimeSteps ?? basePlan.steps,
+  }), [basePlan, runtimeSteps]);
+  const step = plan.steps[stepIndex];
+
+  const questionMap = useMemo(() => {
+    const map: Record<string, AssessmentQuestion[]> = {};
+    plan.steps.forEach((item, index) => {
+      if (item.target) {
+        map[item.id] = [lessonQuestion(topicId, item.target, profile, `${lessonSeed}:${item.id}`, index)];
+      }
+      if (item.checks) {
+        map[item.id] = item.checks.map((target, checkIndex) =>
+          lessonQuestion(topicId, target, profile, `${lessonSeed}:${item.id}`, index * 10 + checkIndex)
+        );
+      }
+    });
+    return map;
+    // Freeze generated items while answers update the learner model.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan.steps, topicId, lessonSeed, hydrated]);
 
   if (!entry) {
     return (
@@ -201,212 +246,184 @@ function LessonView({ topicId }: { topicId: string }) {
   }
 
   const { subject, topic } = entry;
-  const topicIndex = subject.topics.findIndex((item) => item.id === topic.id);
-  const nextTopic = subject.topics[topicIndex + 1];
   const isDone = Boolean(completed[topic.id]);
-  const objectives = objectivesForTopic(topic.id);
-  const [lessonSeed] = useState(() => createLearningSessionSeed(`lesson-${topic.id}`));
-  const lessonSession = useMemo(
-    () => generateLearningSession({
-      topicId: topic.id,
-      profile,
-      seed: lessonSeed,
-      count: 5,
-      mode: "lesson",
-    }),
-    // Keep this lesson's generated items stable while attempts update mastery.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [topic.id, lessonSeed, hydrated]
-  );
-  const questions = lessonSession.questions;
-  const stage = LESSON_STAGES[stageIndex];
-  const demonstrationQuestion = questions[4] ?? questions[0];
-  const guidedQuestion = questions[0];
-  const independentQuestion = questions[1] ?? questions[0];
-  const applicationQuestion = questions[3] ?? questions[Math.min(2, questions.length - 1)];
-  const assessmentQuestion = questions[Math.min(2, questions.length - 1)];
+  const primarySkill = findSkill(plan.targetSkillIds[0] ?? "") ?? skillsForTopic(topic.id)[0];
+  const questions = step ? questionMap[step.id] ?? [] : [];
+  const focus = focusSkill ? findSkill(focusSkill) : undefined;
+  const progress = ((stepIndex + 1) / plan.steps.length) * 100;
+
+  function goTo(index: number) {
+    const nextIndex = Math.max(0, Math.min(plan.steps.length - 1, index));
+    setDirection(nextIndex >= stepIndex ? 1 : -1);
+    setStepIndex(nextIndex);
+    const reduceMotion = typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo?.({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  }
 
   function nextStage() {
-    setStageIndex((current) => Math.min(LESSON_STAGES.length - 1, current + 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    goTo(stepIndex + 1);
+  }
+
+  function remediate() {
+    const nonce = Date.now().toString(36);
+    const remediationSkill = plan.targetSkillIds[0] ?? primarySkill.id;
+    const skill = findSkill(remediationSkill) ?? primarySkill;
+    const model: LessonStep = {
+      id: `remediation-model-${nonce}`,
+      kind: "model",
+      title: "Adaptive remediation",
+      skillIds: [skill.id],
+    };
+    const retry: LessonStep = {
+      id: `remediation-check-${nonce}`,
+      kind: "mastery-check",
+      title: "A different evidence check",
+      skillIds: [skill.id],
+      checks: [{
+        skillId: skill.id,
+        difficulty: Math.max(1, (step?.checks?.[0]?.difficulty ?? 2) - 1) as 1 | 2 | 3 | 4 | 5,
+        blueprintId: `${skill.id}.procedural`,
+        decision: step?.checks?.[0]?.decision ?? createDirectPolicyDecision({
+          skillId: skill.id,
+          states: profile.skillStates,
+          now: Date.now(),
+          seed: `${nonce}:remediation`,
+          action: "practice",
+          reason: "A fresh independent check follows remediation with a different item.",
+          constraints: ["remediation requires fresh evidence", "difficulty reduced by one band"],
+          blueprintId: `${skill.id}.procedural`,
+          difficulty: Math.max(1, (step?.checks?.[0]?.difficulty ?? 2) - 1),
+        }),
+      }],
+    };
+    const current = [...plan.steps];
+    current.splice(stepIndex + 1, 0, model, retry);
+    setRuntimeSteps(current);
+    setDirection(1);
+    setStepIndex(stepIndex + 1);
+    const reduceMotion = typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo?.({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  }
+
+  function finishLesson() {
+    if (!isDone) toggleTopic(topic.id);
+    navigate(`/learn/subject/${subject.id}`);
   }
 
   return (
-    <section className="page lesson-page">
-      <button className="back-link" type="button" onClick={() => navigate(`/learn/subject/${subject.id}`)}>
-        <Icon name="arrow-left" size={15} /> {subject.name}
-      </button>
-
-      <article className="lesson-card">
-        <header className="lesson-header">
-          <div>
-            <p className="eyebrow">TOPIC {topicIndex + 1} OF {subject.topics.length} · {subject.board}</p>
-            <h1>{topic.title}</h1>
-            <p className="lesson-summary">{topic.summary}</p>
+    <section className="lesson-focus-page">
+      <div className="lesson-focus-shell">
+        <header className="lesson-focus-header">
+          <button className="lesson-exit" type="button" onClick={() => navigate(`/learn/subject/${subject.id}`)} aria-label="Exit lesson and return to learning path">
+            <Icon name="x" size={20} />
+          </button>
+          <div className="lesson-progress-block">
+            <div className="lesson-progress-meta">
+              <span>{topic.title}</span>
+              <span>{stepIndex + 1} / {plan.steps.length}</span>
+            </div>
+            <div className="progress-track lesson-progress" aria-label={`Lesson progress ${Math.round(progress)}%`}>
+              <div className="progress-fill" style={{ width: `${progress}%` }} />
+            </div>
           </div>
-          <span className={`done-pill ${isDone ? "on" : ""}`}>
-            {isDone ? <><Icon name="check" size={13} /> Complete</> : `${topicMasteryFor(topic.id)}% mastery`}
-          </span>
+          <span className="lesson-xp-chip" title={`${todayXp} XP earned today`}><Icon name="trophy" size={14} /> {todayXp} XP</span>
         </header>
 
-        <div className="lesson-stepper" aria-label="Lesson stages">
-          {LESSON_STAGES.map((item, index) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`${index === stageIndex ? "active" : ""} ${index < stageIndex ? "done" : ""}`}
-              onClick={() => setStageIndex(index)}
-              aria-current={index === stageIndex ? "step" : undefined}
-            >
-              <span>{index < stageIndex ? "✓" : index + 1}</span>
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <div className="progress-track lesson-progress">
-          <div className="progress-fill" style={{ width: `${((stageIndex + 1) / LESSON_STAGES.length) * 100}%` }} />
+        <div className="lesson-context-row">
+          <div>
+            <span>{subject.name} · {topic.title}</span>
+            <strong>{step?.title ?? "Lesson"}</strong>
+          </div>
+          <details className="lesson-why">
+            <summary>Why this step?</summary>
+            <div className="lesson-why-popover">
+              <p>{plan.reason}</p>
+              <small>{plan.policyVersion} · {plan.targetSkillIds.length} authored skills{focus ? ` · Focus: ${focus.title}` : ""}</small>
+            </div>
+          </details>
         </div>
 
-        {stage.id === "introduction" && (
-          <section className="lesson-section lesson-stage">
-            <p className="eyebrow">LEARNING OBJECTIVES</p>
-            <h2>By the end, you should be able to:</h2>
-            <ul className="objective-list">
-              {objectives.map((objective) => (
-                <li key={objective.id}><Icon name="check" size={15} /> {objective.statement}</li>
-              ))}
-            </ul>
-            <div className="content-notice">
-              <Icon name="file" size={16} />
-              <span>Original TutorTwin lesson. Document-level syllabus verification is still pending.</span>
-            </div>
-            <div className="adaptive-session-note lesson-session-note">
-              <div className="adaptive-session-summary">
-                <span className="adaptive-session-icon"><Icon name="shuffle" size={15} /></span>
-                <span>
-                  <strong>Your profile shapes this lesson</strong>
-                  <small>Fresh practice, application and check questions generated from your current mastery and mistakes.</small>
-                </span>
-              </div>
-              <details>
-                <summary>Why these questions?</summary>
-                <ul>
-                  {lessonSession.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-                </ul>
-              </details>
-            </div>
-            <button className="btn btn-primary" type="button" onClick={nextStage}>Start explanation <Icon name="arrow-right" size={15} /></button>
-          </section>
-        )}
-
-        {stage.id === "explanation" && (
-          <section className="lesson-section lesson-stage">
-            <h2>The key ideas</h2>
-            <ul className="keypoints">
-              {topic.keyPoints.map((point) => <li key={point}>{point}</li>)}
-            </ul>
-            {topic.formulas.length > 0 && (
-              <>
-                <h3>Formulas to remember</h3>
-                <div className="formula-row">
-                  {topic.formulas.map((formula) => <code key={formula} className="formula-chip">{formula}</code>)}
-                </div>
-              </>
+        <article className="lesson-focus-card">
+          <div
+            className={`lesson-stage-transition direction-${direction === 1 ? "forward" : "back"}`}
+            key={`${step?.id ?? "step"}-${stepIndex}`}
+          >
+            {step?.kind === "goal" && primarySkill && (
+              <LessonMission
+                skill={primarySkill}
+                onContinue={nextStage}
+                nextLabel={plan.steps[1]?.kind === "prerequisite" ? "Check prerequisites" : "Let’s go"}
+              />
             )}
-            <button className="btn btn-primary" type="button" onClick={nextStage}>See a worked example <Icon name="arrow-right" size={15} /></button>
-          </section>
-        )}
 
-        {stage.id === "demonstration" && demonstrationQuestion && (
-          <section className="lesson-section lesson-stage">
-            <p className="eyebrow">DEMONSTRATION · GENERATED FOR YOU</p>
-            <h2>See it in action</h2>
-            <div className="example-box">
-              <p className="example-q">{demonstrationQuestion.prompt}</p>
-              <ol>
-                <li>{demonstrationQuestion.explanation}</li>
-              </ol>
-              <p className="example-a">Answer: <strong>{correctAnswerLabel(demonstrationQuestion)}</strong></p>
-            </div>
-            <button className="btn btn-primary" type="button" onClick={nextStage}>Try it with support <Icon name="arrow-right" size={15} /></button>
-          </section>
-        )}
+            {step?.kind === "prerequisite" && (
+              <section className="lesson-section lesson-stage prerequisite-stage">
+                <span className="prerequisite-hero"><Icon name="shuffle" size={28} /></span>
+                <p className="eyebrow">QUICK FOUNDATION CHECK</p>
+                <h2>A supporting skill will make this easier</h2>
+                <p className="model-supporting-copy">Nothing is locked. Strengthen the skill now, or carry on with this lesson.</p>
+                <div className="lesson-evidence-list">
+                  {step.skillIds.map((skillId) => {
+                    const skill = findSkill(skillId);
+                    if (!skill) return null;
+                    return (
+                      <button key={skillId} type="button" onClick={() => navigate(`/learn/${skill.topicId}?skill=${encodeURIComponent(skill.id)}`)}>
+                        <span><strong>{skill.title}</strong><small>{skill.performance}</small></span>
+                        <Icon name="arrow-right" size={16} />
+                      </button>
+                    );
+                  })}
+                </div>
+                <button className="btn btn-primary btn-big" type="button" onClick={nextStage}>I’m ready — continue <Icon name="arrow-right" size={15} /></button>
+              </section>
+            )}
 
-        {stage.id === "guided-practice" && guidedQuestion && (
-          <LessonPractice key={`guided-${guidedQuestion.id}`} question={guidedQuestion} allowHint onContinue={nextStage} />
-        )}
+            {step?.kind === "model" && primarySkill && (
+              <LessonModel
+                key={step.id}
+                skill={findSkill(step.skillIds[0]) ?? primarySkill}
+                topicId={topicId}
+                onContinue={nextStage}
+              />
+            )}
 
-        {stage.id === "independent-practice" && independentQuestion && (
-          <LessonPractice key={`independent-${independentQuestion.id}`} question={independentQuestion} allowHint={false} onContinue={nextStage} />
-        )}
+            {(step?.kind === "guided-practice" || step?.kind === "independent-practice" || step?.kind === "application") && questions[0] && (
+              <LessonPractice
+                key={step.id}
+                question={questions[0]}
+                allowHint={step.kind === "guided-practice"}
+                label={step.kind === "application" ? "TRANSFER · NEW CONTEXT" : step.kind === "guided-practice" ? "GUIDED PRACTICE · HINT AVAILABLE" : "INDEPENDENT PRACTICE · NO HINTS"}
+                onContinue={nextStage}
+              />
+            )}
 
-        {stage.id === "application" && applicationQuestion && (
-          <LessonPractice
-            key={`application-${applicationQuestion.id}`}
-            question={applicationQuestion}
-            allowHint={false}
-            label="APPLICATION · TRANSFER THE IDEA"
-            onContinue={nextStage}
-          />
-        )}
+            {(step?.kind === "mastery-check" || step?.kind === "diagnostic") && (
+              <MasteryCheck
+                key={step.id}
+                questions={questions}
+                onContinue={nextStage}
+                onRemediate={remediate}
+                diagnostic={step.kind === "diagnostic"}
+              />
+            )}
 
-        {stage.id === "assessment" && assessmentQuestion && (
-          <LessonPractice key={`assessment-${assessmentQuestion.id}`} question={assessmentQuestion} allowHint={false} onContinue={nextStage} />
-        )}
+            {step?.kind === "summary" && (
+              <LessonSummary plan={plan} topicId={topicId} isDone={isDone} onComplete={finishLesson} />
+            )}
+          </div>
+        </article>
 
-        {stage.id === "summary" && (
-          <section className="lesson-section lesson-stage">
-            <p className="eyebrow">SUMMARY</p>
-            <h2>{isDone ? "You’ve completed this lesson" : "You reached the summary"}</h2>
-            <ul className="keypoints">
-              {topic.keyPoints.slice(0, 3).map((point) => <li key={point}>{point}</li>)}
-            </ul>
-            <div className="summary-next-card">
-              <Icon name="clock" size={19} />
-              <div><strong>Make it stick</strong><p>Your answers have scheduled a retrieval review. It will appear in Revision when due.</p></div>
-              <button className="btn btn-secondary" type="button" onClick={() => navigate("/revision")}>View revision</button>
-            </div>
-            <div className="lesson-footer">
-              <button className="btn btn-primary" type="button" onClick={() => toggleTopic(topic.id)}>
-                {isDone ? <><Icon name="check" size={15} /> Completed</> : "Mark as complete"}
-              </button>
-              <button className="btn btn-secondary" type="button" onClick={() => navigate(`/quiz/${topic.id}`)}>
-                More practice <Icon name="arrow-right" size={15} />
-              </button>
-              <button
-                className="btn btn-ghost"
-                type="button"
-                onClick={() => navigate("/tutor", { state: { prompt: `Explain "${topic.title}" with a simple example` } })}
-              >
-                <Icon name="tutor" size={16} /> Explain it to me
-              </button>
-            </div>
-          </section>
-        )}
-
-        <footer className="lesson-stage-footer">
-          <button className="btn btn-ghost" type="button" disabled={stageIndex === 0} onClick={() => setStageIndex((current) => Math.max(0, current - 1))}>
+        <footer className="lesson-focus-footer">
+          <button className="btn btn-ghost" type="button" disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)}>
             <Icon name="arrow-left" size={15} /> Back
           </button>
-          <span>Stage {stageIndex + 1} of {LESSON_STAGES.length}</span>
-          <button className="btn btn-ghost" type="button" disabled={stageIndex === LESSON_STAGES.length - 1} onClick={nextStage}>
-            Skip ahead <Icon name="arrow-right" size={15} />
+          <span>{topicMasteryFor(topic.id)}% estimated success</span>
+          <button className="btn btn-ghost" type="button" onClick={() => navigate(`/learn/subject/${subject.id}`)}>
+            Save & exit
           </button>
         </footer>
-      </article>
-
-      <div className="lesson-next">
-        {nextTopic ? (
-          <button type="button" onClick={() => navigate(`/learn/${nextTopic.id}`)}>
-            <span><small>Next topic</small><strong>{nextTopic.title}</strong></span>
-            <Icon name="arrow-right" size={19} />
-          </button>
-        ) : (
-          <button type="button" onClick={() => navigate(`/learn/subject/${subject.id}`)}>
-            <span><small>Subject complete</small><strong>Review all topics</strong></span>
-            <Icon name="arrow-right" size={19} />
-          </button>
-        )}
       </div>
     </section>
   );

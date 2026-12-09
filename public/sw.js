@@ -1,5 +1,5 @@
-const SHELL_CACHE = "tutortwin-shell-v4";
-const RUNTIME_CACHE = "tutortwin-runtime-v4";
+const SHELL_CACHE = "tutortwin-shell-v8";
+const RUNTIME_CACHE = "tutortwin-runtime-v8";
 const SHELL_FILES = [
   "/",
   "/index.html",

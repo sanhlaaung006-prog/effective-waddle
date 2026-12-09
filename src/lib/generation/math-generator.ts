@@ -49,9 +49,8 @@ function percentChange(context: GenerationContext) {
 }
 
 function numberQuestion(context: GenerationContext): AssessmentQuestion {
-  const objective = context.objective.order;
-  if (context.topic.id === "m-numbers") {
-    if (objective === 0) {
+  const is = (...ids: string[]) => ids.includes(context.skill.id);
+  if (is("m-numbers.order-of-operations")) {
       const a = randomInt(context.rng, 2, 9 + context.difficulty);
       const b = randomInt(context.rng, 2, 9);
       const c = randomInt(context.rng, 2, 6 + context.difficulty);
@@ -67,9 +66,9 @@ function numberQuestion(context: GenerationContext): AssessmentQuestion {
         bracketed ? `Brackets first: ${a} + ${b} = ${a + b}. Then multiply by ${c} to get ${answer}.` : `Multiplication comes first: ${b} × ${c} = ${b * c}. Then add ${a} to get ${answer}.`,
         ["Use BIDMAS: brackets, indices, division/multiplication, then addition/subtraction."]
       );
-    }
-    if (objective === 1) return percentChange(context);
-    if (objective === 2) {
+  }
+  if (is("m-numbers.percentage-change")) return percentChange(context);
+  if (is("m-numbers.fraction-decimal-conversion")) {
       const denominator = pick(context.rng, [2, 4, 5, 8, 10, 20]);
       const numerator = randomInt(context.rng, 1, denominator - 1);
       const answer = round(numerator / denominator, 4);
@@ -84,8 +83,8 @@ function numberQuestion(context: GenerationContext): AssessmentQuestion {
         ["The numerator is divided by the denominator."],
         { digits: 4, tolerance: 0.0001 }
       );
-    }
-    if (objective === 3) {
+  }
+  if (is("m-numbers.ratio-sharing")) {
       const first = randomInt(context.rng, 1, 5 + context.difficulty);
       const second = randomInt(context.rng, first + 1, first + 5);
       const unit = randomInt(context.rng, 4, 20) * (context.difficulty >= 4 ? 5 : 1);
@@ -100,7 +99,8 @@ function numberQuestion(context: GenerationContext): AssessmentQuestion {
         `There are ${first + second} parts. One part is ${total} ÷ ${first + second} = ${unit}, so the larger share is ${second} × ${unit} = ${larger}.`,
         ["Add the ratio parts first, then find the value of one part."]
       );
-    }
+  }
+  if (is("m-numbers.standard-form")) {
     const exponent = pick(context.rng, [-6, -5, -4, -3, 3, 4, 5, 6]);
     const coefficient = round(randomInt(context.rng, 11, 99) / 10, 1);
     const value = `${coefficient} × 10^${exponent}`;
@@ -116,11 +116,11 @@ function numberQuestion(context: GenerationContext): AssessmentQuestion {
     );
   }
 
-  if (objective === 0 || objective === 4) {
+  if (is("g-fractions.fraction-operations", "g-fractions.fraction-applications")) {
     const denominator = pick(context.rng, [3, 4, 5, 6, 8, 10, 12]);
     const first = randomInt(context.rng, 1, denominator - 1);
     const second = randomInt(context.rng, 1, denominator - 1);
-    const operation = objective === 4 || context.rng() < 0.5 ? "multiply" : "add";
+    const operation = is("g-fractions.fraction-applications") || context.rng() < 0.5 ? "multiply" : "add";
     if (operation === "multiply") {
       const otherDenominator = pick(context.rng, [2, 3, 4, 5, 6]);
       const otherNumerator = randomInt(context.rng, 1, otherDenominator - 1);
@@ -150,8 +150,9 @@ function numberQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 4, tolerance: 0.0001 }
     );
   }
-  if (objective === 1) return percentOf(context);
-  if (objective === 2) return percentChange(context);
+  if (is("g-fractions.percent-of")) return percentOf(context);
+  if (is("g-fractions.percentage-change")) return percentChange(context);
+  if (is("g-fractions.unit-rate")) {
   const quantity = randomInt(context.rng, 2, 8 + context.difficulty);
   const cost = randomInt(context.rng, 3, 15) * quantity;
   const answer = cost / quantity;
@@ -165,11 +166,13 @@ function numberQuestion(context: GenerationContext): AssessmentQuestion {
     ["A unit rate means the value for one item."],
     { digits: 2 }
   );
+  }
+  throw new Error(`No number generator registered for ${context.skill.id}`);
 }
 
 function algebraQuestion(context: GenerationContext): AssessmentQuestion {
-  const objective = context.objective.order;
-  if (objective === 0 && context.topic.id === "g-algebra") {
+  const is = (...ids: string[]) => ids.includes(context.skill.id);
+  if (is("g-algebra.translating-expressions")) {
     const multiplier = randomInt(context.rng, 2, 6);
     const add = randomInt(context.rng, 1, 9);
     const correct = `${multiplier}x + ${add}`;
@@ -185,7 +188,7 @@ function algebraQuestion(context: GenerationContext): AssessmentQuestion {
       1
     );
   }
-  if (objective === 0) {
+  if (is("m-algebra.like-terms")) {
     const a = randomInt(context.rng, 2, 9);
     const b = randomInt(context.rng, 2, 9);
     const sum = a + b;
@@ -209,7 +212,7 @@ function algebraQuestion(context: GenerationContext): AssessmentQuestion {
       ["Only add the coefficients; the letter stays the same."]
     );
   }
-  if (objective === 1 && context.topic.id === "m-algebra") {
+  if (is("m-algebra.expanding-brackets")) {
     const a = randomInt(context.rng, 2, 8);
     const b = randomInt(context.rng, 2, 9);
     const correct = `${a}x² + ${a * b}x`;
@@ -223,7 +226,7 @@ function algebraQuestion(context: GenerationContext): AssessmentQuestion {
       ["Multiply every term inside the bracket by the term outside."]
     );
   }
-  if (objective === 2 && context.topic.id === "m-algebra" || objective === 1 && context.topic.id === "g-algebra") {
+  if (is("m-algebra.linear-equations", "g-algebra.linear-equations")) {
     const a = randomInt(context.rng, 2, 9 + context.difficulty);
     const x = randomInt(context.rng, 2, 10 + context.difficulty);
     const b = randomInt(context.rng, 1, 12);
@@ -239,7 +242,7 @@ function algebraQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 2 }
     );
   }
-  if (objective === 3 && context.topic.id === "m-algebra") {
+  if (is("m-algebra.laws-of-indices")) {
     const first = randomInt(context.rng, 2, 6);
     const second = randomInt(context.rng, 2, 6);
     const answer = first + second;
@@ -254,7 +257,7 @@ function algebraQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 0 }
     );
   }
-  if (objective === 4 && context.topic.id === "m-algebra") {
+  if (is("m-algebra.double-brackets")) {
     const a = randomInt(context.rng, 1, 6);
     const b = randomInt(context.rng, 1, 6);
     const sum = a + b;
@@ -270,7 +273,7 @@ function algebraQuestion(context: GenerationContext): AssessmentQuestion {
       ["Multiply first, outer, inner and last."]
     );
   }
-  if (objective === 2 && context.topic.id === "g-algebra") {
+  if (is("g-algebra.substitution")) {
     const m = randomInt(context.rng, 2, 7);
     const b = randomInt(context.rng, -5, 8);
     const x = randomInt(context.rng, 1, 8);
@@ -286,7 +289,7 @@ function algebraQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 0 }
     );
   }
-  if (objective === 3 && context.topic.id === "g-algebra") {
+  if (is("g-algebra.slope")) {
     const x1 = randomInt(context.rng, -4, 4);
     const y1 = randomInt(context.rng, -4, 6);
     const run = randomInt(context.rng, 1, 6);
@@ -305,6 +308,7 @@ function algebraQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 3, tolerance: 0.001 }
     );
   }
+  if (!is("g-algebra.linear-relationships")) throw new Error(`No algebra generator registered for ${context.skill.id}`);
   const statement = pick(context.rng, [
     { text: "A horizontal line has a slope of 0.", answer: true, why: "There is no vertical rise, so rise ÷ run = 0." },
     { text: "A vertical line has a slope of 0.", answer: false, why: "A vertical line has no horizontal run, so its slope is undefined." },
@@ -333,9 +337,8 @@ function pythagoreanQuestion(context: GenerationContext): AssessmentQuestion {
 }
 
 function geometryQuestion(context: GenerationContext): AssessmentQuestion {
-  const objective = context.objective.order;
-  if (context.topic.id === "m-geometry") {
-    if (objective === 0) {
+  const is = (...ids: string[]) => ids.includes(context.skill.id);
+  if (is("m-geometry.polygon-angles")) {
       const sides = randomInt(context.rng, 5, 6 + context.difficulty);
       const answer = (sides - 2) * 180;
       return numericByRequestedType(
@@ -348,9 +351,9 @@ function geometryQuestion(context: GenerationContext): AssessmentQuestion {
         ["Subtract 2 from the number of sides, then multiply by 180."],
         { unit: "°", acceptedUnits: ["degrees"], digits: 0 }
       );
-    }
-    if (objective === 1) return pythagoreanQuestion(context);
-    if (objective === 2) {
+  }
+  if (is("m-geometry.pythagoras")) return pythagoreanQuestion(context);
+  if (is("m-geometry.circle-measure")) {
       const radius = randomInt(context.rng, 2, 8 + context.difficulty);
       const area = context.rng() < 0.5;
       const answer = round((area ? Math.PI : 2 * Math.PI) * (area ? radius ** 2 : radius), 2);
@@ -364,8 +367,8 @@ function geometryQuestion(context: GenerationContext): AssessmentQuestion {
         [area ? "Square the radius before multiplying by π." : "Multiply the diameter by π."],
         { unit: area ? "cm²" : "cm", acceptedUnits: [area ? "cm^2" : "centimetres"], tolerance: 0.02, digits: 2 }
       );
-    }
-    if (objective === 3) {
+  }
+  if (is("m-geometry.similar-shapes")) {
       const scale = randomInt(context.rng, 2, 4 + context.difficulty);
       const length = randomInt(context.rng, 3, 12);
       const area = context.rng() < 0.5;
@@ -382,7 +385,8 @@ function geometryQuestion(context: GenerationContext): AssessmentQuestion {
         ["Lengths scale by k, areas by k², and volumes by k³."],
         { unit: area ? undefined : "cm", digits: 0 }
       );
-    }
+  }
+  if (is("m-geometry.triangle-angles")) {
     const first = randomInt(context.rng, 35, 80);
     const second = randomInt(context.rng, 30, 180 - first - 20);
     const answer = 180 - first - second;
@@ -398,7 +402,7 @@ function geometryQuestion(context: GenerationContext): AssessmentQuestion {
     );
   }
 
-  if (objective === 0) {
+  if (is("g-geometry.area-perimeter")) {
     const length = randomInt(context.rng, 4, 15 + context.difficulty);
     const width = randomInt(context.rng, 3, 12 + context.difficulty);
     const triangle = context.rng() < 0.45;
@@ -416,7 +420,7 @@ function geometryQuestion(context: GenerationContext): AssessmentQuestion {
       { unit: "cm²", acceptedUnits: ["cm^2"], digits: 2 }
     );
   }
-  if (objective === 1) {
+  if (is("g-geometry.volume")) {
     const radius = randomInt(context.rng, 2, 8 + context.difficulty);
     const height = randomInt(context.rng, 4, 12);
     const cylinder = context.rng() < 0.55;
@@ -446,38 +450,61 @@ function geometryQuestion(context: GenerationContext): AssessmentQuestion {
       { unit: "cm³", acceptedUnits: ["cm^3"], digits: 0 }
     );
   }
-  if (objective === 2) return pythagoreanQuestion(context);
-  if (objective === 3) {
-    const centimetres = randomInt(context.rng, 120, 900 + context.difficulty * 100);
-    const answer = round(centimetres / 100, 2);
-    return numericByRequestedType(
-      context,
-      `convert-cm-m-${centimetres}`,
-      `Convert ${centimetres} cm to metres.`,
-      answer,
-      [centimetres * 100, centimetres, answer * 10, answer / 10, answer + 1, Math.max(0, answer - 1)],
-      `There are 100 cm in 1 m, so divide by 100: ${centimetres} ÷ 100 = ${answer} m.`,
-      ["Moving from a smaller unit to a larger unit makes the number smaller."],
-      { unit: "m", acceptedUnits: ["metres", "meters"], digits: 2 }
-    );
-  }
-  const radius = randomInt(context.rng, 3, 12);
-  const answer = round(3.14 * radius ** 2, 2);
+  if (is("g-geometry.pythagoras")) return pythagoreanQuestion(context);
+  if (is("g-geometry.angles")) return angleRelationshipQuestion(context);
+  if (is("g-geometry.coordinate-geometry")) return coordinateGeometryQuestion(context);
+  throw new Error(`No geometry generator registered for ${context.skill.id}`);
+}
+
+function angleRelationshipQuestion(context: GenerationContext): AssessmentQuestion {
+  const kind = pick(context.rng, ["complementary", "supplementary", "triangle"] as const);
+  const first = randomInt(context.rng, 20, kind === "triangle" ? 80 : 65);
+  const second = kind === "triangle" ? randomInt(context.rng, 20, 140 - first) : 0;
+  const total = kind === "complementary" ? 90 : 180;
+  const answer = kind === "triangle" ? 180 - first - second : total - first;
+  const prompt = kind === "complementary"
+    ? `Two angles are complementary. One is ${first}°. What is the other?`
+    : kind === "supplementary"
+      ? `Two angles form a straight line. One is ${first}°. What is the other?`
+      : `Two angles in a triangle are ${first}° and ${second}°. Find the third angle.`;
   return numericByRequestedType(
     context,
-    `ged-circle-area-${radius}`,
-    `Using π ≈ 3.14, find the area of a circle with radius ${radius} m.`,
+    `angles-${kind}-${first}-${second}`,
+    prompt,
     answer,
-    [round(2 * 3.14 * radius, 2), round(3.14 * radius, 2), round(answer + 3.14, 2), round(answer * 2, 2), round(answer / 2, 2), round(answer - radius, 2)],
-    `Area = πr² = 3.14 × ${radius}² = ${answer} m². GED questions normally use π ≈ 3.14.`,
-    ["Square the radius before multiplying by 3.14."],
-    { unit: "m²", acceptedUnits: ["m^2"], tolerance: 0.02, digits: 2 }
+    [total - answer, first + second, answer + 10, Math.max(1, answer - 10), kind === "triangle" ? 360 - first - second : 180 - first],
+    kind === "complementary"
+      ? `Complementary angles sum to 90°, so 90 − ${first} = ${answer}°.`
+      : kind === "supplementary"
+        ? `Angles on a straight line sum to 180°, so 180 − ${first} = ${answer}°.`
+        : `Triangle angles sum to 180°, so 180 − ${first} − ${second} = ${answer}°.`,
+    [kind === "complementary" ? "Complementary angles sum to 90°." : "Angles on a straight line or inside a triangle sum to 180°."],
+    { unit: "°", acceptedUnits: ["degrees"], digits: 0 }
   );
 }
 
+function coordinateGeometryQuestion(context: GenerationContext): AssessmentQuestion {
+  const [a, b, c] = pick(context.rng, [[3, 4, 5], [5, 12, 13], [6, 8, 10], [8, 15, 17]]);
+  const x1 = randomInt(context.rng, -6, 4);
+  const y1 = randomInt(context.rng, -5, 5);
+  const x2 = x1 + a;
+  const y2 = y1 + b;
+  return numericByRequestedType(
+    context,
+    `coordinate-distance-${x1}-${y1}-${x2}-${y2}`,
+    `A point moves from (${x1}, ${y1}) to (${x2}, ${y2}) on a coordinate grid. What is the straight-line distance?`,
+    c,
+    [a + b, Math.abs(a - b), c + 1, c + 2, a * b, Math.max(1, c - 1)],
+    `The horizontal and vertical displacements are ${a} and ${b}. Distance = √(${a}² + ${b}²) = ${c}.`,
+    ["Form a right triangle from the horizontal and vertical changes."],
+    { digits: 0 }
+  );
+
+}
+
 function trigQuestion(context: GenerationContext): AssessmentQuestion {
-  const objective = context.objective.order;
-  if (objective === 0) {
+  const is = (...ids: string[]) => ids.includes(context.skill.id);
+  if (is("m-trig.trigonometric-ratios")) {
     const ratio = pick(context.rng, [
       { name: "sin θ", correct: "Opposite ÷ Hypotenuse", candidates: ["Adjacent ÷ Hypotenuse", "Opposite ÷ Adjacent", "Hypotenuse ÷ Opposite"] },
       { name: "cos θ", correct: "Adjacent ÷ Hypotenuse", candidates: ["Opposite ÷ Hypotenuse", "Opposite ÷ Adjacent", "Hypotenuse ÷ Adjacent"] },
@@ -493,7 +520,8 @@ function trigQuestion(context: GenerationContext): AssessmentQuestion {
       ["SOH: sine = opposite/hypotenuse; CAH: cosine = adjacent/hypotenuse; TOA: tangent = opposite/adjacent."]
     );
   }
-  if (objective === 2) {
+  if (is("m-trig.side-selection")) return sideSelectionQuestion(context);
+  if (is("m-trig.finding-sides")) {
     const angle = pick(context.rng, [30, 45, 60]);
     const ratio = pick(context.rng, ["sin", "cos", "tan"] as const);
     const known = randomInt(context.rng, 5, 12 + context.difficulty);
@@ -513,7 +541,7 @@ function trigQuestion(context: GenerationContext): AssessmentQuestion {
       { unit: "cm", tolerance: 0.03, digits: 2 }
     );
   }
-  if (objective === 3) {
+  if (is("m-trig.finding-angles")) {
     const triples = [
       { opposite: 3, adjacent: 4, angle: 36.87 },
       { opposite: 4, adjacent: 3, angle: 53.13 },
@@ -541,12 +569,38 @@ function trigQuestion(context: GenerationContext): AssessmentQuestion {
       { unit: "°", acceptedUnits: ["degrees"], tolerance: 0.05, digits: 2 }
     );
   }
-  return generateConceptQuestion(context);
+  if (is("m-trig.calculator-mode")) {
+    const statements = [
+      { text: "A calculator set to radians will still display degree-based trigonometric answers correctly without conversion.", answer: false, why: "Radian mode measures angles in radians, so degree calculations require degree mode or conversion." },
+      { text: "Before using sin, cos or tan for a degree question, check that the calculator is in degree mode.", answer: true, why: "Degree mode keeps the entered angle and the inverse-trigonometric result in degrees." },
+      { text: "An inverse trigonometric function can return an angle in degrees when the calculator is in degree mode.", answer: true, why: "Degree mode affects the angle unit used for input and output." },
+    ];
+    const statement = pick(context.rng, statements);
+    return trueFalseQuestion(context, "calculator-mode", `True or false: ${statement.text}`, statement.answer, statement.why, ["Check the angle unit before calculating."]);
+  }
+  throw new Error(`No trigonometry generator registered for ${context.skill.id}`);
+}
+
+function sideSelectionQuestion(context: GenerationContext): AssessmentQuestion {
+  const scenario = pick(context.rng, [
+    { known: "adjacent", needed: "hypotenuse", correct: "cos θ = adjacent ÷ hypotenuse", options: ["sin θ = opposite ÷ hypotenuse", "tan θ = opposite ÷ adjacent", "cos θ = adjacent ÷ hypotenuse", "sin θ = adjacent ÷ opposite"] },
+    { known: "opposite", needed: "adjacent", correct: "tan θ = opposite ÷ adjacent", options: ["cos θ = adjacent ÷ hypotenuse", "tan θ = opposite ÷ adjacent", "sin θ = opposite ÷ hypotenuse", "tan θ = adjacent ÷ opposite"] },
+    { known: "opposite", needed: "hypotenuse", correct: "sin θ = opposite ÷ hypotenuse", options: ["cos θ = opposite ÷ hypotenuse", "sin θ = opposite ÷ hypotenuse", "tan θ = opposite ÷ adjacent", "cos θ = adjacent ÷ hypotenuse"] },
+  ]);
+  return multipleChoice(
+    context,
+    `select-ratio-${scenario.known}-${scenario.needed}`,
+    `A right triangle has a known ${scenario.known} side and you need the ${scenario.needed}. Which ratio should you use?`,
+    scenario.correct,
+    scenario.options.filter((option) => option !== scenario.correct),
+    `${scenario.correct} contains both the ${scenario.known} and ${scenario.needed} sides.`,
+    ["Label opposite, adjacent and hypotenuse relative to the chosen angle first."]
+  );
 }
 
 function statsQuestion(context: GenerationContext): AssessmentQuestion {
-  const objective = context.objective.order;
-  if (objective === 0) {
+  const is = (...ids: string[]) => ids.includes(context.skill.id);
+  if (is("m-stats.averages")) {
     const count = context.difficulty >= 3 ? 6 : 5;
     const values = Array.from({ length: count }, () => randomInt(context.rng, 2, 12 + context.difficulty * 2));
     const askMedian = context.rng() < 0.45;
@@ -578,7 +632,7 @@ function statsQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 2, tolerance: 0.001 }
     );
   }
-  if (objective === 1 && context.topic.id === "m-stats") {
+  if (is("m-stats.range")) {
     const values = Array.from({ length: 5 }, () => randomInt(context.rng, 2, 20 + context.difficulty * 3));
     const answer = Math.max(...values) - Math.min(...values);
     return numericByRequestedType(
@@ -592,7 +646,7 @@ function statsQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 0 }
     );
   }
-  if (objective === 2) {
+  if (is("m-stats.single-event-probability", "g-data.probability")) {
     const total = randomInt(context.rng, 6, 12 + context.difficulty * 2);
     const favourable = randomInt(context.rng, 1, total - 1);
     const answer = round(favourable / total, 4);
@@ -607,7 +661,7 @@ function statsQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 4, tolerance: 0.0001 }
     );
   }
-  if (objective === 3 && context.topic.id === "m-stats") {
+  if (is("m-stats.complementary-events")) {
     const total = randomInt(context.rng, 5, 12 + context.difficulty);
     const favourable = randomInt(context.rng, 1, total - 1);
     const answer = round(1 - favourable / total, 4);
@@ -622,7 +676,7 @@ function statsQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 4, tolerance: 0.0001 }
     );
   }
-  if (objective === 4 || objective === 3 && context.topic.id === "g-data") {
+  if (is("m-stats.independent-events", "g-data.combined-probability")) {
     const first = pick(context.rng, [2, 3, 4, 6]);
     const second = pick(context.rng, [2, 3, 4, 6]);
     const answer = round(1 / (first * second), 4);
@@ -637,8 +691,9 @@ function statsQuestion(context: GenerationContext): AssessmentQuestion {
       { digits: 4, tolerance: 0.0001 }
     );
   }
-  if (objective === 1 && context.topic.id === "g-data") return generateConceptQuestion(context);
-  const angle = pick(context.rng, [30, 45, 60, 90, 120, 180]);
+  if (is("g-data.statistical-reasoning")) return statisticalReasoningQuestion(context);
+  if (is("g-data.data-displays")) {
+    const angle = pick(context.rng, [30, 45, 60, 90, 120, 180]);
   const total = randomInt(context.rng, 4, 18) * 12;
   const answer = round(total * angle / 360, 2);
   return numericByRequestedType(
@@ -651,13 +706,71 @@ function statsQuestion(context: GenerationContext): AssessmentQuestion {
     ["A full pie chart represents 360°."],
     { digits: 2 }
   );
+  }
+  if (is("g-data.data-interpretation")) {
+    const categories = ["North", "South", "East", "West"];
+    const values = categories.map(() => randomInt(context.rng, 8, 40));
+    const first = pick(context.rng, [0, 1, 2, 3]);
+    const second = (first + 1 + randomInt(context.rng, 0, 2)) % 4;
+    const answer = Math.abs(values[first] - values[second]);
+    return numericByRequestedType(
+      context,
+      `data-interpretation-${values.join("-")}-${first}-${second}`,
+      `A table records sales: ${categories.map((category, index) => `${category} = ${values[index]}`).join(", ")}. How many more or fewer sales were recorded for ${categories[first]} than ${categories[second]}?`,
+      answer,
+      [values[first] + values[second], values[first], values[second], answer + 1, Math.max(0, answer - 1), answer + 2],
+      `Read the two values from the same scale and subtract: |${values[first]} − ${values[second]}| = ${answer}.`,
+      ["Compare the two named categories, not the total."],
+      { digits: 0 }
+    );
+  }
+  throw new Error(`No statistics generator registered for ${context.skill.id}`);
+}
+
+function statisticalReasoningQuestion(context: GenerationContext): AssessmentQuestion {
+  const scenarios = [
+    {
+      prompt: "A sample of 30 students at one school has a mean study time of 45 minutes. Which conclusion is justified?",
+      correct: "The sampled students have a mean of 45 minutes; a wider claim needs representative evidence.",
+      distractors: ["Every student in the country studies exactly 45 minutes.", "The sample proves all students study more than 30 minutes.", "The mean must equal every individual's study time."],
+      why: "A sample statistic describes the sample; wider conclusions need representative sampling and attention to variation.",
+    },
+    {
+      prompt: "Two data sets both have a mean of 10, but set A is tightly clustered and set B is widely spread. What does this show?",
+      correct: "The same centre can hide different amounts of variation.",
+      distractors: ["Both sets must contain identical values.", "The range of both sets must be zero.", "Set B must have the larger mean."],
+      why: "An average describes centre, not spread; range or another measure of variation is also needed.",
+    },
+  ];
+  const scenario = pick(context.rng, scenarios);
+  return multipleChoice(
+    context,
+    `statistical-reasoning-${scenarios.indexOf(scenario)}`,
+    scenario.prompt,
+    scenario.correct,
+    scenario.distractors,
+    scenario.why,
+    ["Do not claim more than the sample and the measure of centre support."]
+  );
+}
+
+const MATH_SKILL_PREFIXES = ["m-numbers.", "g-fractions.", "m-algebra.", "g-algebra.", "m-geometry.", "g-geometry.", "m-trig.", "m-stats.", "g-data."];
+
+/**
+ * Registers the specialist mathematics generators by stable skill ID.
+ * Topic IDs locate presentation resources only; they never select a template.
+ */
+export function canGenerateMathSkill(skillId: string): boolean {
+  return MATH_SKILL_PREFIXES.some((prefix) => skillId.startsWith(prefix));
 }
 
 export function generateMathQuestion(context: GenerationContext): AssessmentQuestion | null {
-  if (["m-numbers", "g-fractions"].includes(context.topic.id)) return numberQuestion(context);
-  if (["m-algebra", "g-algebra"].includes(context.topic.id)) return algebraQuestion(context);
-  if (["m-geometry", "g-geometry"].includes(context.topic.id)) return geometryQuestion(context);
-  if (context.topic.id === "m-trig") return trigQuestion(context);
-  if (["m-stats", "g-data"].includes(context.topic.id)) return statsQuestion(context);
+  const skillId = context.skill.id;
+  if (!MATH_SKILL_PREFIXES.some((prefix) => skillId.startsWith(prefix))) return null;
+  if (skillId.startsWith("m-numbers.") || skillId.startsWith("g-fractions.")) return numberQuestion(context);
+  if (skillId.startsWith("m-algebra.") || skillId.startsWith("g-algebra.")) return algebraQuestion(context);
+  if (skillId.startsWith("m-geometry.") || skillId.startsWith("g-geometry.")) return geometryQuestion(context);
+  if (skillId.startsWith("m-trig.")) return trigQuestion(context);
+  if (skillId.startsWith("m-stats.") || skillId.startsWith("g-data.")) return statsQuestion(context);
   return null;
 }
