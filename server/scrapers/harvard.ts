@@ -33,7 +33,7 @@ export function parseHarvardCatalog(html: string, pageUrl: string, now: string):
     const description = cleanDescription(
       region.find("p").first().text()
       || $(heading).nextAll("p").first().text()
-      || `A free Harvard University course in ${subjectText || "a new subject"}.`
+      || ""
     );
     const cardText = region.text().replace(/\s+/g, " ");
     const duration = cardText.match(/\d+\s*(?:-|–|to)?\s*\d*\s*weeks?\s+long/i)?.[0]
