@@ -111,7 +111,7 @@ export function TutorPage() {
       : "PRIVATE";
 
   return (
-    <section className={`tutor-fullscreen ${historyOpen ? "history-open" : ""}`} aria-label="TutorTwin AI chat">
+    <section className={`tutor-fullscreen ${historyOpen ? "history-open" : ""}`} aria-label="OpenStart AI tutor">
       <header className="chat-topbar">
         <div className="chat-topbar-left">
           <button
@@ -256,7 +256,7 @@ export function TutorPage() {
                 </div>
                 <p className="chat-empty-kicker">AI TUTOR</p>
                 <h1>What do you want to<br />understand?</h1>
-                <p>Ask anything from your GED or IGCSE course. You’ll get a clear explanation and a way to check your understanding.</p>
+                <p>Ask about a foundation lesson or an open university course. You’ll get a clear explanation and a way to check your understanding.</p>
                 <div className="chat-prompt-grid">
                   {QUICK_PROMPTS.slice(0, 4).map((prompt, index) => (
                     <button key={prompt} type="button" onClick={() => void sendMessage(prompt)}>

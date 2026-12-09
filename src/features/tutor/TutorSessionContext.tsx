@@ -40,7 +40,7 @@ const WELCOME: ChatMsg = {
   id: "welcome",
   role: "assistant",
   content:
-    "Hi — I'm TutorTwin. Ask a question, paste a problem, or request a short quiz.\n\nI can use your curriculum and imported notes as context. Choose Free online, Offline, or your own provider in Settings.",
+    "Hi — I'm OpenStart. Ask about a foundation lesson, a saved university course, or anything you want to understand.\n\nI can use your curriculum and imported notes as context. Choose Free online, Offline, or your own provider in Settings.",
   layersUsed: 0,
 };
 
@@ -146,7 +146,7 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
         }
 
         if (controller.signal.aborted) return;
-        setStreaming({ sessionId, message: { id: chatId(), role: "assistant", content: "", label: "TutorTwin" } });
+        setStreaming({ sessionId, message: { id: chatId(), role: "assistant", content: "", label: "OpenStart" } });
         await revealTokens(
           result.answer,
           (partial) => {
@@ -161,7 +161,7 @@ export function TutorSessionProvider({ children }: { children: ReactNode }) {
                 layersUsed: resultForStream?.layersUsed,
                 sources: resultForStream?.sources,
                 warning: resultForStream?.warning,
-                label: "TutorTwin · responding",
+                label: "OpenStart · responding",
               },
             });
           },

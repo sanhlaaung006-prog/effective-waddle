@@ -17,7 +17,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("TutorTwin route error", error, info.componentStack);
+    console.error("OpenStart route error", error, info.componentStack);
   }
 
   render() {

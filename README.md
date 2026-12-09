@@ -1,82 +1,87 @@
-# TutorTwin
+# OpenStart
 
-An online-first adaptive learning and examination-preparation platform for GED and IGCSE students.
-TutorTwin combines structured lessons, a deterministic assessment engine, an evidence-based student
-model, spaced revision, a mistake notebook, examination simulation, a personal study library and a
-two-layer AI tutor. The product is a static React application with local-first persistence and an
-offline curriculum; provider keys are optional.
+**Open university learning for every starting point.** OpenStart is a live discovery app for
+self-learners who left school, including middle-grade, high-school and returning learners. It reads
+current public course metadata from MIT, Harvard, Yale and Stanford, normalises it into one searchable
+catalogue and links every entry back to the university. It does not generate course claims, bypass a
+login or pretend that a snapshot is live.
+
+The foundation side of the product remains local-first: short interactive lessons, an animated learning
+path, instant feedback, evidence-based practice, a saved course plan, a personal library and an
+optional AI tutor. No account is required.
 
 ## Quick start
 
 ```bash
 npm install
-npm run dev      # development on port 5173
+npm run dev      # Vite app and the local /api/catalog adapter on port 5173
 npm run build    # TypeScript check + production build in dist/
 npm run preview  # preview the production build
 npm test         # regression tests
 ```
 
-`dist/` can be deployed to any static web host. The architecture stays frontend-only until real
-accounts, cloud sync or server-managed provider credentials are required. There is no Rust service
-or separate backend to run.
+The Vite development plugin and `api/catalog.ts` share the same aggregation code. On Vercel, deploy
+the repository so both the static app and the `api/catalog` function are published. A static-only
+host can still serve foundation lessons and previously saved courses, but it cannot provide live
+server-side catalogue sync. The UI exposes that failure and offers a retry instead of showing an
+empty catalogue.
 
-## A codified study experience
+## Live university sources
 
-- **Hold-and-sweep navigation:** hold the floating orb, sweep toward a destination and release.
-  A normal tap opens the same menu; keyboard navigation and visible destinations remain available.
-- **Fast command search:** press `Ctrl/Cmd + K` to find any lesson or jump to a study screen.
-- **Prism workspace:** a labelled desktop sidebar, compact contextual header and conventional
-  mobile tab bar make the learning structure visible. Flat surfaces, crisp borders and a playful
-  pink, purple, blue, cyan and yellow palette replace the former green command-centre treatment.
-  The orbital hold-and-sweep control remains as the mobile “More” menu on touch, pointer and keyboard.
-- **Full-screen AI workspace:** open AI chat from the top bar or navigation. The chat takes over
-  the viewport, keeps a persistent local conversation archive, shows a live thinking state and
-  renders answers progressively. Stop or start a new conversation at any time.
-- **Interactive learning paths:** subjects open into an animated node map, and lessons use a
-  focused Duolingo-style flow: short missions, tap-to-reveal worked examples, misconception
-  reveals, instant answer feedback and celebratory completion rather than long text lectures.
-- **Motion with meaning:** route exits/entries, directional lesson-step transitions, animated
-  progress, tactile answer states and staggered path nodes keep learners oriented. Reduced-motion
-  preferences disable nonessential animation.
-- **Considered feedback:** skeleton loading, toast confirmations, drag-and-drop imports, tactile
-  answer states and polished transitions make the app feel responsive without adding noise.
-- **Beginner-friendly catalogues:** choose a board, then a subject, then a short topic card. Dense
-  descriptions, technical labels and long dropdowns are kept out of the main study flow.
-- **Evidence-branching lessons:** diagnosis, prerequisite support, instructional models, guided
-  practice, independent evidence, transfer and mastery checks are assembled from the learner's
-  evidence. Lesson completion records progress; it does not manufacture mastery.
-- **Profile-generated practice:** a versioned skill graph drives lesson, quiz, revision and
-  examination questions from prerequisites, uncertainty, expected learning gain, retention risk,
-  unresolved mistakes and workload constraints. Seeded generators produce fresh values, contexts
-  and distractors. Every question passes structural and independent answer-contract validation
-  before use. Repeating a seed reproduces the same paper for review.
-- **Open-ended procedural content lab:** scenario synthesis, format morphing, transfer extensions,
-  same-skill numerical fusion and recursive expression trees create effectively unbounded practice
-  from authored skills. Operators are seeded, inspectable and independently validated; unsafe
-  optional transformations fail closed to the verified base item. The Content Lab exposes themes,
-  formats, operator pipelines and verified JSON export without using an LLM.
-- **Deterministic assessment:** multiple-choice, multiple-select, true/false, numeric, short-text,
-  matching and ordering questions share validated schemas and safe marking. Mathematical input uses
-  a recursive-descent parser, never JavaScript `eval` or an LLM. Generated questions use exactly the
-  same deterministic marking path as every other question.
-- **Probabilistic learner model:** Bayesian acquisition tracks difficulty, hints, independence,
-  repeats and uncertainty. Separate evidence requirements prevent a high percentage or repeated
-  copies from being presented as secure mastery.
-- **Per-skill spaced revision and mistakes:** individual half-life schedules use actual elapsed
-  recall, not a fixed interval ladder; incorrect answers enter a notebook until a correct retry
-  resolves them.
-- **Examination simulator:** timed original practice with flagging, question navigation, deterministic
-  marking and skill-level review. It is not presented as an official examination paper.
-- **Real analytics and milestones:** activity, XP, streaks, achievements, success probability,
-  confidence, retention and instructional progress are derived only from saved evidence.
-- **Original study companions:** Milo, Nori and Bit are editable vector characters with six
-  learning-state expressions. The chosen companion appears in lessons, feedback and milestones;
-  the character studio provides standalone SVGs, a vector sheet and cast metadata for design work.
-- **Reduced-motion support:** transitions respect the operating system preference.
+| University | Source used | Method and cache |
+|---|---|---|
+| MIT OpenCourseWare | [MIT Learn public learning-resource API](https://api.learn.mit.edu/api/v1/learning_resources/) | JSON API, filtered by subject and course type |
+| Harvard University | [Harvard Professional & Lifelong Learning free catalogue](https://pll.harvard.edu/catalog/free) and [CS50 AP](https://cs50.harvard.edu/ap/) | Public catalogue metadata and links |
+| Yale University | [Open Yale Courses](https://oyc.yale.edu/courses) | Public course table and original links |
+| Stanford University | [Stanford Online free courses](https://online.stanford.edu/explore) | Public catalogue metadata and links |
+
+Requests identify OpenStart, use timeouts, run in parallel and are cached for twelve hours. Each
+course keeps its source name, source URL, original course URL and last-seen timestamp. A failure is
+reported per source; successful sources can still be used when another one is unavailable. If every
+source fails and no previous sync exists, the app shows a small **clearly labelled starter snapshot**
+of real public courses. A refresh forces a new server sync.
+
+Readiness labels (`Middle-grade start`, `High-school stretch`, `University bridge`) are OpenStart
+guidance, not university admissions rules. Availability, price and prerequisites must always be
+confirmed on the source page. University names describe the content source and do not imply
+endorsement or accreditation.
+
+## Learner experience
+
+- **Discover:** search live courses and filter by university, subject and starting point. Sort by
+  match, title or institution, then open a course guide with a direct path to the original material.
+- **Choose a starting point:** middle school, high school and returning-to-learning modes change
+  recommendations without locking any course.
+- **Build the bridge:** foundation paths cover mathematics, reading and reasoning, science, computer
+  science, physics and algebra/trigonometry with short interactive lessons rather than long lectures.
+- **Keep a humane path:** save courses, mark them complete and export the plan. No account, streak
+  pressure or leaderboard is required.
+- **Understand the source:** the Live Sources screen shows each adapter's status, course count,
+  cache policy and failure message.
+- **Ask for help:** the optional tutor can explain foundation lessons and saved university topics.
+  Public AI endpoints are best-effort; verify important answers at the university source.
+
+## Interaction and visual system
+
+- **Hold-and-sweep navigation:** hold the floating orb, sweep toward a destination and release. A
+  normal tap and keyboard navigation remain available. The orb stays anchored while held and the
+  destination arc clears the mobile tab bar.
+- **Fast command search:** `Ctrl/Cmd + K` finds live courses, foundation lessons and app screens.
+- **Prism/OpenStart workspace:** a labelled desktop sidebar, contextual top bar and conventional
+  mobile tabs use flat pink, purple, blue, cyan, yellow and orange accents. There are no decorative
+  gradients.
+- **Motion with meaning:** route transitions, staged course cards, tactile controls, animated learning
+  paths and lesson-step movement are reduced-motion aware.
+- **Local persistence:** learning evidence, saved courses, notes, chat history and preferences stay
+  in this browser. Exports contain validated JSON and external records are checked before use.
+
+The retained learning engine includes deterministic assessment, evidence-based skill acquisition,
+spaced retrieval, misconception-aware feedback, seeded question generation and independent answer
+validation. Former Card and Revision product surfaces remain removed.
 
 ## Tutor connections
 
-TutorTwin is keyless by default. Settings offers three modes:
+OpenStart’s tutor is keyless by default. Settings offers three modes:
 
 1. **Free online (default):** Pollinations Classic, an anonymous public text endpoint. No account
    or API key is required. The adapter calls its OpenAI-compatible chat endpoint and can fall back

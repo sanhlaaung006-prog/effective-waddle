@@ -1,4 +1,11 @@
-# TutorTwin — Architecture and Codebase Memory
+# OpenStart — Architecture and Codebase Memory
+
+> **Current product direction (2026-12-09):** the application is now **OpenStart**, a live
+> university-course discovery product for middle-grade, high-school and returning self-learners.
+> `README.md` is the current product and source overview. The learning-engine details below remain
+> as implementation history and reference. The deployed architecture is no longer static-only:
+> `api/catalog.ts` runs the server-side catalogue aggregator and `server/` contains the MIT, Harvard,
+> Yale and Stanford adapters. Foundation progress stays local-first.
 
 > **Purpose:** durable, implementation-grounded project memory. Use this document to understand what exists, how data moves, where to make changes, and which capabilities are still incomplete. It is intentionally more detailed than the user-facing `README.md`.
 >

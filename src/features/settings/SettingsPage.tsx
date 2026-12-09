@@ -81,7 +81,7 @@ export function SettingsPage() {
     <section className="page settings-page">
       <PageHeader
         eyebrow="PREFERENCES"
-        title="Make TutorTwin yours"
+        title="Make OpenStart yours"
         description="The defaults work well. Change these only if you need to."
       />
 
@@ -311,14 +311,14 @@ export function SettingsPage() {
             <button
               className="btn btn-secondary"
               type="button"
-              onClick={() => downloadJson("tutortwin-learning-record.json", snapshot)}
+              onClick={() => downloadJson("openstart-learning-record.json", snapshot)}
             >
               <Icon name="file" size={15} /> Export learning record
             </button>
             <button
               className="btn btn-secondary"
               type="button"
-              onClick={() => downloadJson("tutortwin-curriculum-v1.json", exportCurriculumBundle())}
+              onClick={() => downloadJson("openstart-curriculum-v1.json", exportCurriculumBundle())}
             >
               <Icon name="file" size={15} /> Export curriculum package
             </button>
@@ -326,7 +326,7 @@ export function SettingsPage() {
               className="btn btn-ghost danger"
               type="button"
               onClick={() => {
-                if (window.confirm("Delete all TutorTwin progress, chats, imported papers and settings on this device?")) {
+                if (window.confirm("Delete all OpenStart progress, chats, imported papers and settings on this device?")) {
                   clearStudyData();
                 }
               }}
@@ -337,7 +337,7 @@ export function SettingsPage() {
 
           <details className="advanced-details developer-details">
             <summary>Build and mobile commands</summary>
-            <p>TutorTwin is a static web app and is ready for Capacitor when you need an APK.</p>
+            <p>Foundation lessons and saved paths work locally. Live university syncing uses the deployed catalogue API; Capacitor can package the same app for Android.</p>
             <pre className="code-block">{`npm run build
 npm run cap:add-android
 npm run cap:sync`}</pre>

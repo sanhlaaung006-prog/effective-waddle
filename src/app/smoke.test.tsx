@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { HomePage } from "../features/home/HomePage";
+import { DiscoverPage } from "../features/catalog/DiscoverPage";
+import { CoursePage } from "../features/catalog/CoursePage";
+import { PathPage } from "../features/path/PathPage";
+import { SourcesPage } from "../features/sources/SourcesPage";
 import { LearnPage } from "../features/learn/LearnPage";
 import { QuizPage } from "../features/quiz/QuizPage";
 import { MistakesPage } from "../features/mistakes/MistakesPage";
@@ -11,6 +15,8 @@ import { SettingsPage } from "../features/settings/SettingsPage";
 import { CharactersPage } from "../features/characters/CharactersPage";
 import { GeneratorPage } from "../features/generator/GeneratorPage";
 import { LearningDataProvider } from "../features/learning/LearningDataContext";
+import { LearningPathProvider } from "../features/path/LearningPathContext";
+import { CatalogProvider } from "../features/catalog/useLiveCatalog";
 import { StudyDataProvider } from "../state/StudyDataContext";
 import { ToastProvider } from "../state/ToastContext";
 import { ThemeProvider } from "../state/ThemeContext";
@@ -21,11 +27,15 @@ function renderRoute(path: string, route: string, element: React.ReactNode): str
       <ThemeProvider>
         <ToastProvider>
           <LearningDataProvider>
-            <StudyDataProvider>
-              <Routes>
-                <Route path={route} element={element} />
-              </Routes>
-            </StudyDataProvider>
+            <LearningPathProvider>
+              <CatalogProvider>
+                <StudyDataProvider>
+                  <Routes>
+                    <Route path={route} element={element} />
+                  </Routes>
+                </StudyDataProvider>
+              </CatalogProvider>
+            </LearningPathProvider>
           </LearningDataProvider>
         </ToastProvider>
       </ThemeProvider>
@@ -34,15 +44,23 @@ function renderRoute(path: string, route: string, element: React.ReactNode): str
 }
 
 describe("page rendering smoke tests", () => {
-  it("renders the adaptive home and subject catalogue", () => {
+  it("renders the discovery home and subject catalogue", () => {
     const html = renderRoute("/", "/", <HomePage />);
-    expect(html).toContain("Your mastery");
-    expect(html).toContain("Computer Science");
+    expect(html).toContain("Big ideas.");
+    expect(html).toContain("No enrolment required.");
+  });
+
+  it("renders live discovery, saved path and source transparency pages", () => {
+    expect(renderRoute("/discover", "/discover", <DiscoverPage />)).toContain("Find a course worth starting.");
+    expect(renderRoute("/my-path", "/my-path", <PathPage />)).toContain("Small steps still count.");
+    expect(renderRoute("/sources", "/sources", <SourcesPage />)).toContain("Straight from the universities.");
+    const course = renderRoute("/course/not-in-this-sync", "/course/:courseId", <CoursePage />);
+    expect(course).toContain("Finding that course…");
   });
 
   it("renders an interactive path, lesson mission and question runner", () => {
     const path = renderRoute("/learn/subject/ged-maths", "/learn/subject/:subjectId", <LearnPage />);
-    expect(path).toContain("YOUR LEARNING PATH");
+    expect(path).toContain("FOUNDATION PATH");
     expect(path).toContain("START");
     expect(path).toContain("path-node");
     const lesson = renderRoute("/learn/g-fractions", "/learn/:topicId", <LearnPage />);

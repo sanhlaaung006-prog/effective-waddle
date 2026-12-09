@@ -59,11 +59,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {!hideChrome && (
         <aside className="app-sidebar" aria-label="Primary navigation">
-          <Link to="/" className="sidebar-brand" aria-label="TutorTwin home">
+          <Link to="/" className="sidebar-brand" aria-label="OpenStart home">
             <span className="brand-mark"><Icon name="book" size={19} /></span>
             <span className="brand-copy">
-              <strong>TutorTwin</strong>
-              <small>Study workspace</small>
+              <strong>OpenStart</strong>
+              <small>Open learning, your way</small>
             </span>
           </Link>
 
@@ -115,9 +115,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         {!hideChrome && (
           <header className="topbar">
             <div className="topbar-leading">
-              <Link to="/" className="mobile-brand" aria-label="TutorTwin home">
+              <Link to="/" className="mobile-brand" aria-label="OpenStart home">
                 <span className="brand-mark"><Icon name="book" size={17} /></span>
-                <strong>TutorTwin</strong>
+                <strong>OpenStart</strong>
               </Link>
               <div className="breadcrumb" aria-label={`Current section: ${active.label}`}>
                 <span>Workspace</span>
@@ -131,11 +131,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="command-trigger"
                 type="button"
                 onClick={() => setCommandOpen(true)}
-                aria-label="Search topics and screens"
+                aria-label="Search courses, lessons and screens"
                 aria-keyshortcuts="Meta+K Control+K"
               >
                 <Icon name="search" size={15} />
-                <span>Search or jump to…</span>
+                <span>Search courses or jump to…</span>
                 <kbd>⌘K</kbd>
               </button>
               <button

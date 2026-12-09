@@ -1,11 +1,8 @@
 import { useMemo, useState, type CSSProperties } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import type { ExamBoard } from "../../data/curriculum";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Icon } from "../../components/ui/Icon";
 import { PageHeader } from "../../components/ui/PageHeader";
 import {
-  ExamBoardSwitch,
-  SubjectGrid,
   findSubject,
   findTopic,
 } from "../../components/study/StudyCatalog";
@@ -33,20 +30,54 @@ export function LearnPage() {
   return <SubjectPicker />;
 }
 
+const FOUNDATION_PATHS = [
+  { subjectId: "ged-maths", label: "Math foundations", detail: "Number, algebra, geometry and data", level: "Start here", tone: "pink" },
+  { subjectId: "ged-rla", label: "Reading & reasoning", detail: "Evidence, inference and clear arguments", level: "Start here", tone: "yellow" },
+  { subjectId: "ged-science", label: "Science foundations", detail: "Core ideas and scientific thinking", level: "Build confidence", tone: "cyan" },
+  { subjectId: "igcse-cs", label: "Computer science", detail: "Logic, algorithms and programming", level: "Beginner friendly", tone: "purple" },
+  { subjectId: "igcse-maths", label: "Math stretch", detail: "Algebra, trigonometry and statistics", level: "Next step", tone: "blue" },
+  { subjectId: "igcse-physics", label: "Physics stretch", detail: "Forces, energy, waves and electricity", level: "Next step", tone: "orange" },
+];
+
 function SubjectPicker() {
   const navigate = useNavigate();
-  const { preferences } = useLearningData();
-  const [board, setBoard] = useState<ExamBoard>(preferences.qualification);
-
   return (
-    <section className="page">
+    <section className="page foundations-page">
       <PageHeader
-        eyebrow="LEARN"
-        title="What would you like to learn?"
-        description="Choose a subject, then follow a short, interactive path. Every tap updates your learner model."
-        action={<ExamBoardSwitch value={board} onChange={setBoard} />}
+        eyebrow="FOUNDATIONS"
+        title="Learn the idea. Then try it yourself."
+        description="Short interactive lessons, not long lectures. Start where things feel manageable and build a bridge to open university courses."
+        action={<Link className="btn btn-secondary" to="/discover">Find a university course <Icon name="arrow-right" size={15} /></Link>}
       />
-      <SubjectGrid board={board} onSelect={(subject) => navigate(`/learn/subject/${subject.id}`)} />
+      <div className="foundation-picker-grid">
+        {FOUNDATION_PATHS.map((path, index) => {
+          const subject = findSubject(path.subjectId);
+          if (!subject) return null;
+          return (
+            <button
+              type="button"
+              key={path.subjectId}
+              className={`foundation-picker-card tone-${path.tone}`}
+              onClick={() => navigate(`/learn/subject/${subject.id}`)}
+            >
+              <span className="foundation-picker-number">{String(index + 1).padStart(2, "0")}</span>
+              <span className="foundation-picker-icon"><Icon name={subject.icon === "cs" ? "cs" : subject.icon === "language" ? "language" : subject.icon === "math" ? "math" : "science"} size={22} /></span>
+              <span className="foundation-picker-level">{path.level}</span>
+              <strong>{path.label}</strong>
+              <span>{path.detail}</span>
+              <span className="foundation-picker-meta">{subject.topics.length} short lessons <Icon name="arrow-right" size={14} /></span>
+            </button>
+          );
+        })}
+      </div>
+      <aside className="foundation-note">
+        <Icon name="globe" size={19} />
+        <div>
+          <strong>Already know the basics?</strong>
+          <p>Jump straight into the open catalogue. Readiness labels are guidance, never a lock.</p>
+        </div>
+        <Link className="text-link" to="/discover">Explore university courses <Icon name="arrow-right" size={14} /></Link>
+      </aside>
     </section>
   );
 }
@@ -100,7 +131,7 @@ function SubjectTopics({ subjectId }: { subjectId: string }) {
 
       <header className="path-hero">
         <div>
-          <p className="eyebrow">{subject.board} · {subject.code} · YOUR LEARNING PATH</p>
+          <p className="eyebrow">FOUNDATION PATH · {subject.topics.length} SHORT LESSONS</p>
           <h1>{subject.name}</h1>
           <p>Short challenges, instant feedback and a path that adapts as you go.</p>
         </div>

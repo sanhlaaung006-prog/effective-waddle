@@ -1,7 +1,7 @@
 {
-  "name": "TutorTwin — Adaptive GED & IGCSE learning",
-  "short_name": "TutorTwin",
-  "description": "Structured lessons, deterministic practice, adaptive review and open-ended learning for GED and Cambridge IGCSE.",
+  "name": "OpenStart — Open university learning",
+  "short_name": "OpenStart",
+  "description": "Live open courses from MIT, Harvard, Yale, Stanford and more, with foundation lessons for middle-grade, high-school and returning learners.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

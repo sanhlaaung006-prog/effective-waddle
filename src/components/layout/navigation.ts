@@ -10,58 +10,59 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Home", icon: "home", end: true },
-  { to: "/learn", label: "Learn", icon: "book" },
-  { to: "/quiz", label: "Quiz", icon: "quiz" },
-  { to: "/exam", label: "Mock Exam", shortLabel: "Exam", icon: "file" },
-  { to: "/tutor", label: "AI Tutor", shortLabel: "Tutor", icon: "tutor" },
-  { to: "/generator", label: "Content Lab", shortLabel: "Lab", icon: "shuffle" },
+  { to: "/discover", label: "Discover", icon: "globe" },
+  { to: "/my-path", label: "My path", shortLabel: "Path", icon: "bookmark" },
+  { to: "/learn", label: "Foundations", icon: "book" },
+  { to: "/tutor", label: "Ask tutor", shortLabel: "Tutor", icon: "tutor" },
   { to: "/library", label: "Library", icon: "library" },
   { to: "/settings", label: "Settings", icon: "settings" },
 ];
 
 export const SECONDARY_NAV_ITEMS: NavItem[] = [
-  { to: "/mistakes", label: "Mistake notebook", icon: "x" },
-  { to: "/analytics", label: "Learning analytics", icon: "chart" },
-  { to: "/characters", label: "Study companions", icon: "users" },
+  { to: "/sources", label: "Live sources", icon: "globe" },
 ];
 
 const ALL_NAV_ITEMS = [...NAV_ITEMS, ...SECONDARY_NAV_ITEMS];
 
 export function activeNavItem(pathname: string): NavItem {
+  if (pathname.startsWith("/course/") || pathname.startsWith("/quiz/")) {
+    return ALL_NAV_ITEMS.find((item) => item.to === (pathname.startsWith("/course/") ? "/discover" : "/learn"))!;
+  }
   return (
     ALL_NAV_ITEMS.find((item) =>
       item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`)
     ) ?? NAV_ITEMS[0]
   );
 }
+
 export interface NavGroup {
   label: string;
   items: NavItem[];
 }
 
 const itemAt = (to: string): NavItem => {
-  const item = [...NAV_ITEMS, ...SECONDARY_NAV_ITEMS].find((candidate) => candidate.to === to);
+  const item = ALL_NAV_ITEMS.find((candidate) => candidate.to === to);
   if (!item) throw new Error(`Unknown navigation destination: ${to}`);
   return item;
 };
 
-/** Desktop information architecture: grouped by the learner's current intent. */
+/** Desktop information architecture follows find → prepare → learn. */
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Study",
-    items: ["/", "/learn"].map(itemAt),
+    label: "Explore",
+    items: ["/", "/discover", "/my-path"].map(itemAt),
   },
   {
-    label: "Practice",
-    items: ["/quiz", "/exam", "/mistakes", "/analytics"].map(itemAt),
+    label: "Learn",
+    items: ["/learn", "/tutor", "/library"].map(itemAt),
   },
   {
-    label: "Workspace",
-    items: ["/tutor", "/generator", "/library", "/characters"].map(itemAt),
+    label: "Open data",
+    items: ["/sources"].map(itemAt),
   },
 ];
 
 export const SETTINGS_NAV_ITEM = itemAt("/settings");
 
 /** Primary mobile destinations; the orbital control exposes the complete map. */
-export const MOBILE_NAV_ITEMS = ["/", "/learn", "/quiz", "/tutor"].map(itemAt);
+export const MOBILE_NAV_ITEMS = ["/", "/discover", "/my-path", "/tutor"].map(itemAt);

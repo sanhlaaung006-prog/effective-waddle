@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ALL_TOPICS } from "../../data/curriculum";
 import { Icon, SubjectIcon, type IconName } from "../ui/Icon";
+import { useLiveCatalog } from "../../features/catalog/useLiveCatalog";
 
 interface CommandMenuProps {
   open: boolean;
@@ -10,18 +11,16 @@ interface CommandMenuProps {
 
 type Result =
   | { id: string; kind: "action"; title: string; subtitle: string; icon: IconName; to: string }
-  | { id: string; kind: "topic"; title: string; subtitle: string; icon: string; to: string };
+  | { id: string; kind: "topic"; title: string; subtitle: string; icon: string; to: string }
+  | { id: string; kind: "course"; title: string; subtitle: string; icon: IconName; to: string };
 
 const ACTIONS: Extract<Result, { kind: "action" }>[] = [
-  { id: "action-learn", kind: "action", title: "Browse subjects", subtitle: "Learn", icon: "book", to: "/learn" },
-  { id: "action-quiz", kind: "action", title: "Take a quick quiz", subtitle: "Practice", icon: "quiz", to: "/quiz" },
-  { id: "action-mistakes", kind: "action", title: "Open mistake notebook", subtitle: "Practice", icon: "x", to: "/mistakes" },
-  { id: "action-exam", kind: "action", title: "Start a mock examination", subtitle: "Exam", icon: "file", to: "/exam" },
-  { id: "action-analytics", kind: "action", title: "View learning analytics", subtitle: "Mastery", icon: "chart", to: "/analytics" },
-  { id: "action-tutor", kind: "action", title: "Ask the AI tutor", subtitle: "Tutor", icon: "tutor", to: "/tutor" },
-  { id: "action-generator", kind: "action", title: "Open procedural content lab", subtitle: "Infinite generator", icon: "shuffle", to: "/generator" },
-  { id: "action-library", kind: "action", title: "Open your library", subtitle: "Notes", icon: "library", to: "/library" },
-  { id: "action-characters", kind: "action", title: "Meet the study crew", subtitle: "Characters", icon: "users", to: "/characters" },
+  { id: "action-discover", kind: "action", title: "Discover open courses", subtitle: "MIT, Harvard, Yale, Stanford", icon: "globe", to: "/discover" },
+  { id: "action-path", kind: "action", title: "Open my learning path", subtitle: "Saved courses", icon: "bookmark", to: "/my-path" },
+  { id: "action-learn", kind: "action", title: "Build foundation skills", subtitle: "Interactive lessons", icon: "book", to: "/learn" },
+  { id: "action-sources", kind: "action", title: "Check live source status", subtitle: "Open data", icon: "globe", to: "/sources" },
+  { id: "action-tutor", kind: "action", title: "Ask the AI tutor", subtitle: "Study support", icon: "tutor", to: "/tutor" },
+  { id: "action-library", kind: "action", title: "Open your library", subtitle: "Notes and documents", icon: "library", to: "/library" },
   { id: "action-settings", kind: "action", title: "Open settings", subtitle: "Preferences", icon: "settings", to: "/settings" },
 ];
 
@@ -31,6 +30,7 @@ export function CommandMenu({ open, onClose }: CommandMenuProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const { payload } = useLiveCatalog();
 
   const results = useMemo<Result[]>(() => {
     const needle = query.trim().toLowerCase();
@@ -38,19 +38,29 @@ export function CommandMenu({ open, onClose }: CommandMenuProps) {
       !needle || `${action.title} ${action.subtitle}`.toLowerCase().includes(needle)
     );
     const topics = ALL_TOPICS.filter(({ subject, topic }) =>
-      !needle || `${topic.title} ${subject.name} ${subject.board} ${subject.code}`.toLowerCase().includes(needle)
+      !needle || `${topic.title} ${subject.name}`.toLowerCase().includes(needle)
     )
       .slice(0, needle ? 9 : 5)
       .map(({ subject, topic }) => ({
         id: `topic-${topic.id}`,
         kind: "topic" as const,
         title: topic.title,
-        subtitle: `${subject.name} · ${subject.board}`,
+        subtitle: `${subject.name} · Foundation lesson`,
         icon: subject.icon,
         to: `/learn/${topic.id}`,
       }));
-    return [...actions, ...topics];
-  }, [query]);
+    const courses = (payload?.courses ?? []).filter((course) =>
+      !needle || `${course.title} ${course.provider} ${course.subject} ${course.topics.join(" ")}`.toLowerCase().includes(needle)
+    ).slice(0, needle ? 6 : 4).map((course) => ({
+      id: `course-${course.id}`,
+      kind: "course" as const,
+      title: course.title,
+      subtitle: `${course.providerShort} · ${course.subject}`,
+      icon: "globe" as const,
+      to: `/course/${course.id}`,
+    }));
+    return [...actions, ...courses, ...topics];
+  }, [payload?.courses, query]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -111,7 +121,7 @@ export function CommandMenu({ open, onClose }: CommandMenuProps) {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search topics or jump to a screen…"
+          placeholder="Search courses, lessons or jump to a screen…"
           aria-label="Search topics and screens"
           aria-controls="command-results"
           aria-activedescendant={results[activeIndex] ? `command-${results[activeIndex].id}` : undefined}
@@ -123,7 +133,7 @@ export function CommandMenu({ open, onClose }: CommandMenuProps) {
         {results.length === 0 ? (
           <div className="command-empty">
             <strong>No matches</strong>
-            <span>Try a topic like “fractions” or “electricity”.</span>
+            <span>Try “Python”, “biology” or “foundations”.</span>
           </div>
         ) : (
           results.map((result, index) => (
@@ -144,7 +154,7 @@ export function CommandMenu({ open, onClose }: CommandMenuProps) {
                 <strong>{result.title}</strong>
                 <small>{result.subtitle}</small>
               </span>
-              <span className="command-result-kind">{result.kind === "topic" ? "Lesson" : "Go"}</span>
+              <span className="command-result-kind">{result.kind === "topic" ? "Lesson" : result.kind === "course" ? "Course" : "Go"}</span>
               <Icon name="arrow-right" size={14} />
             </button>
           ))
